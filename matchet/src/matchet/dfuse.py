@@ -11,7 +11,7 @@ from matchet.flasher import FLASH_START, DfuError
 # DFU class requests (AN3156 table 3).
 DNLOAD, UPLOAD, GETSTATUS, CLRSTATUS, ABORT = 1, 2, 3, 4, 6
 # States (DFU 1.1, as in dfu-util's usb_dfu.h).
-DNBUSY, MANIFEST = 4, 7
+IDLE, DNBUSY, DNLOAD_IDLE, MANIFEST, UPLOAD_IDLE, ERROR = 2, 4, 5, 7, 9, 10
 
 # bStatus codes (DFU 1.1, dfu-util's usb_dfu.h) the bootloader may report, in plain words.
 STATUS = {0x01: "the chip refused the target", 0x03: "a write failed", 0x04: "an erase failed",
@@ -26,6 +26,26 @@ class DfuSeDevice:
     def __init__(self, usb, sleep=time.sleep):
         self.usb = usb
         self.sleep = sleep
+
+    def start(self) -> None:
+        """Get the chip to dfuIDLE before anything else, as dfu-util does at start (main.c): clear an
+        error, abort a transfer left half-done. A real NanoVNA-H came up in DFU mode in dfuERROR
+        (status 0x0A) and refused every command until cleared (hand test 2026-12-13)."""
+        for _ in range(3):
+            reply = self.usb.control_in(GETSTATUS, 0, 6)
+            if len(reply) != 6:
+                raise DfuError(f"The NanoVNA's status reply was {len(reply)} bytes, not 6.")
+            state = reply[4]
+            if state == IDLE:
+                return
+            if state == ERROR:
+                self.usb.control_out(CLRSTATUS, 0)
+            elif state in (DNLOAD_IDLE, UPLOAD_IDLE):
+                self.usb.control_out(ABORT, 0)
+            else:
+                break
+        raise DfuError(f"The NanoVNA's DFU mode isn't ready (state {state}). Switch it off, back into DFU "
+                       "mode, and try again.")
 
     def memory_layout(self) -> str:
         """The DFU interface's name describes the memory, e.g. "@Internal Flash  /0x08000000/064*002Kg"."""

@@ -132,3 +132,34 @@ def test_a_chip_stuck_busy_gives_up_with_an_error_instead_of_hanging():
     with pytest.raises(DfuError, match="stopped answering"):
         DfuSeDevice(StuckBusy(), sleep=waits.append).erase_page(PAGE_AT)
     assert sum(waits) <= 60   # gives up within a minute of the chip's own requested waits
+
+
+# --- getting the chip ready first (found on the real NanoVNA-H, 2026-12-13) -------------------
+
+@pytest.mark.parametrize("state, error_status", [
+    (10, 0x0A),   # dfuERROR, errFIRMWARE: how the real NanoVNA-H came up in DFU mode
+    (5, 0),       # dfuDNLOAD-IDLE: a download left half-done
+    (9, 0),       # dfuUPLOAD-IDLE: a read left half-done
+    (2, 0),       # dfuIDLE: already ready
+])
+def test_start_gets_the_chip_ready_whatever_state_it_came_up_in(state, error_status):
+    chip = SimulatedBootloader(state=state, error_status=error_status)
+    device = DfuSeDevice(chip)
+    device.start()
+    assert device.read(0x08000000, 2048) == stock_memory()[:2048]
+
+
+def test_without_start_a_chip_in_dfu_error_refuses_commands():
+    """What the first hardware run hit: the chip rejects every command in dfuERROR."""
+    with pytest.raises(DfuError, match="Pipe error"):
+        DfuSeDevice(SimulatedBootloader(state=10, error_status=0x0A)).read(0x08000000, 2048)
+
+
+def test_a_chip_that_stays_in_error_after_clearing_is_a_clear_error():
+    class StuckInError(SimulatedBootloader):
+        def control_out(self, request, value, data=b""):
+            super().control_out(request, value, data)
+            if request == self.CLRSTATUS:
+                self.state, self.error_status = self.ERROR, 0x0A
+    with pytest.raises(DfuError, match="isn't ready"):
+        DfuSeDevice(StuckInError(state=10, error_status=0x0A)).start()

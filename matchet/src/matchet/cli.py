@@ -16,7 +16,7 @@ from serial.tools import list_ports
 from matchet.antenna import TYPES
 from matchet.bands import BANDS, WIDE
 from matchet.device import DeviceError, NanoVNA, find_port
-from matchet.flasher import FirmwareError, FlashError, Flasher, check_backup, check_firmware
+from matchet.flasher import DfuError, FirmwareError, FlashError, Flasher, check_backup, check_firmware
 from matchet.balun import CONNECTIONS, RATIOS
 from matchet.measure import (SECONDS_PER_BAND, BandMeasurement, band_for_target, check_bands, measure_band,
                               measure_bands, measure_cable, measure_choke, measure_loss, measure_transformer)
@@ -30,8 +30,9 @@ def connect(port: str | None) -> NanoVNA:
 
 
 def open_dfu():
-    # The USB side (pyusb) comes with the hardware test: plan test point 5.
-    raise FlashError("Talking to the NanoVNA's DFU mode over USB isn't built yet.")
+    """The NanoVNA in DFU mode. pyusb is loaded only for `matchet flash`, not for every command."""
+    from matchet.usb_dfu import open_dfu as open_usb_dfu
+    return open_usb_dfu()
 
 
 def main(argv: list[str] | None = None, connect=connect, open_dfu=open_dfu) -> int:
@@ -219,7 +220,10 @@ def _flash(argv, connect, open_dfu) -> int:
         if args.restore is not None:
             check_backup(args.restore)   # the same, for a backup
         _wait_for_dfu_mode()
-        flasher = Flasher(open_dfu())
+        try:
+            flasher = Flasher(open_dfu())
+        except DfuError as error:
+            raise FlashError(f"{error} Nothing was changed.") from error
         if args.backup_only:
             print(f"Backed up to {flasher.backup(args.backups)}")
         elif args.restore is not None:

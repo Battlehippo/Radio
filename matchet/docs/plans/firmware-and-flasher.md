@@ -43,7 +43,7 @@ installing the wrong board's file.
    (the screen goes white). It never sends `reset dfu` (the DipStick-H README says entering DFU from the
    firmware hangs the H) and never needs the serial port.
 2. **Finding the device:** only USB ID 0483:df11. It reads the DFU memory description and goes on only if
-   it shows internal flash at 0x08000000 of 128 KB **(verify the exact string on the user's unit)**.
+   it shows internal flash at 0x08000000 of 128 KB. The user's unit reports `@Internal Flash  /0x08000000/064*0002Kg` (hand test 2026-12-13). It came up in DFU mode in state dfuERROR (status 0x0A) and refused every command until cleared, so the flasher first clears an error or aborts a half-done transfer, as dfu-util does at start.
    Anything else: "This isn't a NanoVNA-H in DFU mode", nothing written.
 3. **Backup first, always:** before any write, the whole 128 KB is read and saved as
    `nanovna-h-backup-<date-time>.bin` with its SHA-256 beside it, in a folder the user can see. If the
@@ -61,8 +61,8 @@ installing the wrong board's file.
 5. **Calibration kept:** the flasher writes only the program area, 0x08000000-0x08017FFF (96 KB), and never
    the last 32 KB, 0x08018000-0x0801FFFF, where NanoVNA-D keeps its settings (2 KB) and 5 calibration slots
    (6 KB each). From NanoVNA-D's `hardware.h` (SAVE_CONFIG_ADDR, SAVE_PROP_CONFIG_ADDR) and the F072 linker
-   file's flash7, read 2026-12-13 on master; the user's unit runs 1.2.43, so the first backup confirms the
-   same layout. Flash pages are 2 KB (FLASH_PAGESIZE 0x800).
+   file's flash7, read 2026-12-13 on master; confirmed on the user's unit (1.2.43) 2026-12-13: all 5 slots hold calibrations starting with
+   PROPERTIES_MAGIC 0x434f4e54 (sweeps from 1.5, 49, 140, 420 and 890 MHz); the settings page is blank. Flash pages are 2 KB (FLASH_PAGESIZE 0x800).
 6. **Never:** option bytes (the chip's protection settings), read-out protection, or a full chip erase.
 7. **Write, then verify:** after writing, the flasher reads the area back and compares. A mismatch:
    "Install failed. Your NanoVNA is safe: install again or restore the backup."

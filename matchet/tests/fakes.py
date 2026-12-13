@@ -133,12 +133,14 @@ class SimulatedBootloader:
     DNLOAD, UPLOAD, GETSTATUS, CLRSTATUS, ABORT = 1, 2, 3, 4, 6
     IDLE, DNLOAD_SYNC, DNBUSY, DNLOAD_IDLE, MANIFEST, UPLOAD_IDLE, ERROR = 2, 3, 4, 5, 7, 9, 10
 
-    def __init__(self, memory=None, name=FakeDfu.LAYOUT, poll_ms=0, status_after=None):
+    def __init__(self, memory=None, name=FakeDfu.LAYOUT, poll_ms=0, status_after=None, state=2, error_status=0):
         self.memory = bytearray(memory if memory is not None else stock_memory())
         self.name = name
         self.poll_ms = poll_ms
         self.status_after = status_after or {}  # nth DNLOAD -> bStatus to report (e.g. 0x03 errWRITE)
-        self.state = self.IDLE
+        # A real NanoVNA-H just put in DFU mode reported state 10 (dfuERROR), status 0x0A (hand test
+        # 2026-12-13): state=10, error_status=0x0A starts the same way.
+        self.state, self.error_status = state, error_status
         self.pointer = FakeDfu.START
         self.pending = None  # (wValue, data) waiting for GETSTATUS
         self.dnloads = 0
@@ -152,14 +154,15 @@ class SimulatedBootloader:
     def control_out(self, request, value, data=b""):
         self.requests.append(("out", request, value, bytes(data)))
         if request == self.DNLOAD:
-            assert self.state in (self.IDLE, self.DNLOAD_IDLE), f"DNLOAD in state {self.state}"
+            if self.state not in (self.IDLE, self.DNLOAD_IDLE):
+                self._stall()
             self.dnloads += 1
             self.pending = (value, bytes(data))
             self.state = self.DNLOAD_SYNC
         elif request == self.ABORT:
             self.state, self.pending = self.IDLE, None
         elif request == self.CLRSTATUS:
-            self.state = self.IDLE
+            self.state, self.error_status = self.IDLE, 0
         else:
             raise AssertionError(f"unexpected request {request}")
 
@@ -167,7 +170,7 @@ class SimulatedBootloader:
         self.requests.append(("in", request, value, length))
         if request == self.GETSTATUS:
             assert length == 6
-            status = 0
+            status = self.error_status if self.state == self.ERROR else 0
             if self.state == self.DNLOAD_SYNC:
                 status = self.status_after.get(self.dnloads, 0)
                 if status:
@@ -178,12 +181,18 @@ class SimulatedBootloader:
                 self.state = self.DNLOAD_IDLE
             return bytes([status]) + self.poll_ms.to_bytes(3, "little") + bytes([self.state, 0])
         if request == self.UPLOAD:
-            assert self.state in (self.IDLE, self.UPLOAD_IDLE), f"UPLOAD in state {self.state}"
+            if self.state not in (self.IDLE, self.UPLOAD_IDLE):
+                self._stall()
             assert value >= 2 and 2 <= length <= 2048, (value, length)
             self.state = self.UPLOAD_IDLE
             at = self.pointer + (value - 2) * length - FakeDfu.START
             return bytes(self.memory[at:at + length])
         raise AssertionError(f"unexpected request {request}")
+
+    def _stall(self):
+        """What the real chip does with a request it won't take in its state (hand test 2026-12-13)."""
+        from matchet.flasher import DfuError
+        raise DfuError("USB error: [Errno 32] Pipe error")
 
     def _execute(self, value, data):
         self.state = self.DNBUSY

@@ -191,3 +191,13 @@ def test_ctrl_c_partway_through_installing_says_its_safe_and_where_the_backup_is
     code, out, err, _ = run(capsys, [str(firmware_file), "--backups", str(tmp_path / "b")], CtrlCWhileWriting())
     (backup,) = (tmp_path / "b").glob("*.bin")
     assert code == 2 and "safe" in err and f"matchet flash --restore {backup}" in err
+
+
+def test_no_nanovna_in_dfu_mode_is_a_clear_error_that_changed_nothing(capsys, tmp_path, firmware_file):
+    from matchet.flasher import DfuError
+
+    def none_found():
+        raise DfuError("No NanoVNA in DFU mode found. Check the USB cable, and that the screen is white.")
+    code = main(["flash", str(firmware_file), "--backups", str(tmp_path / "b")], open_dfu=none_found)
+    err = capsys.readouterr().err
+    assert code == 2 and "No NanoVNA in DFU mode" in err and "Nothing was changed" in err
