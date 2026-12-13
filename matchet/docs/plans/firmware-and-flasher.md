@@ -1,0 +1,90 @@
+# Plan: Matchet firmware for the NanoVNA, and a flasher
+
+Status: direction chosen by the user 2026-12-13; flasher acceptance criteria drafted 2026-12-13, not yet
+approved. Items marked **(my call)** are mine, open to veto; **(verify)** is not yet checked against the
+device or the source.
+
+## Why
+
+HamRadioDude's DipStick firmware (GPL-3.0, built on DiSlord's NanoVNA-D) turns a NanoVNA into a
+handheld antenna analyzer. Matchet should do the same, do it better, and keep the computer link: with
+the NanoVNA plugged in, the app does what the small screen can't.
+
+## Decisions (user, 2026-12-13)
+
+- First target: the 2.8" NanoVNA-H (STM32F072xB, 128 KB flash, as the user's unit reports). H4 later.
+- Base: a fork of NanoVNA-D, not of DipStick-H (its port has about 1.4 KB of code space left, per its
+  README). Features the computer does better are compiled out to make room.
+- The firmware lives in its own folder under GPL-3.0 (it's derived from GPL code). The app stays MIT: the
+  two are separate programs that talk over USB.
+- The USB serial commands Matchet uses today stay. New ones may be added for the app.
+- Presets: the ham bands from `bands.py` (47 CFR 97.301; 60 m as its five channels, 97.303(h)), plus
+  DipStick's CB, MURS, GMRS/FRS, LoRa 433/868/915 and marine. **No restricted bands** (47 CFR 15.205,
+  read on LII 2026-12-13): no airband, no ADS-B; marine skips 156.52475-156.52525 and 156.7-156.9 MHz and
+  stops at 162.0125 MHz. A sweep covers the band only (no DipStick-style half-band margin, which crosses
+  into restricted bands, for example 70 cm into 399.9-410 MHz).
+- Firmware and app refuse any sweep that touches a restricted band: presets, Tune Mode and typed ranges.
+  One table in Matchet feeds both (the firmware's is generated from it).
+
+## Steps
+
+1. Flasher: back up, check, install, restore stock (this file's criteria below).
+2. Firmware v0: unmodified NanoVNA-D built in CI, flashed and restored with the flasher.
+3. Handheld screens: guided calibration, band check with trim advice, SWR at a glance.
+4. Computer side: new commands and app features built on them.
+
+## Flasher: acceptance criteria
+
+The STM32's DFU mode (its built-in USB installer, USB ID 0483:df11) lives in ROM and can't be erased, so
+a failed install is always recoverable by installing again. The real risks are losing the calibration and
+installing the wrong board's file.
+
+1. **Entering DFU:** the flasher tells the user to switch off, hold the jog switch in, switch on and let go
+   (the screen goes white). It never sends `reset dfu` (the DipStick-H README says entering DFU from the
+   firmware hangs the H) and never needs the serial port.
+2. **Finding the device:** only USB ID 0483:df11. It reads the DFU memory description and goes on only if
+   it shows internal flash at 0x08000000 of 128 KB **(verify the exact string on the user's unit)**.
+   Anything else: "This isn't a NanoVNA-H in DFU mode", nothing written.
+3. **Backup first, always:** before any write, the whole 128 KB is read and saved as
+   `nanovna-h-backup-<date-time>.bin` with its SHA-256 beside it, in a folder the user can see. If the
+   backup fails or comes back the wrong size, nothing is written.
+4. **Checking the file:** a file is installed only if all hold, else a clear refusal and nothing written:
+   - size above 0 and at most 128 KB;
+   - its first two words look like an STM32F072 program: stack pointer inside the F072's RAM and reset
+     address inside flash, odd (Thumb code) **(verify the RAM size, 16 KB, from the datasheet)**; an H4
+     file (STM32F303, more RAM) fails this;
+   - a Matchet firmware release: its SHA-256 matches the release's SHA256SUMS.txt. A file from elsewhere
+     (stock NanoVNA-D, the user's backup) needs the user to confirm its source.
+5. **Calibration kept:** the flasher writes only the program area and leaves NanoVNA-D's saved settings and
+   calibration pages alone **(verify their address in NanoVNA-D's source)**. If it can't tell where they
+   are, it says the calibration may be lost before going on, and the backup holds it.
+6. **Never:** option bytes (the chip's protection settings), read-out protection, or a full chip erase.
+7. **Write, then verify:** after writing, the flasher reads the area back and compares. A mismatch:
+   "Install failed. Your NanoVNA is safe: install again or restore the backup."
+8. **Unplugged or interrupted:** a clear message, the same "install again or restore" advice, and the backup
+   untouched.
+9. **Restore:** one action reinstalls a backup taken by the flasher (whole 128 KB, checked against its
+   SHA-256 first).
+10. **After:** it leaves DFU so the NanoVNA starts, then reads `version` over serial to show what's running.
+11. **Both places:** a `matchet flash` command and an app screen, with the same checks and messages.
+
+## Security (OWASP IoT Top 10)
+
+- I4, lack of a secure update mechanism: checks 3-4 and 7 (backup, integrity, read-back), plus the release
+  attestations already used for app downloads.
+- Input from files and USB is checked before use (sizes, addresses, the DFU description); a bad file or a
+  wrong device can't reach a write.
+
+## Tests to write first
+
+A fake DFU device in tests (no hardware): wrong USB ID; a wrong memory description; a backup that fails or
+is short; files that are empty, too big, an H4 file, a random file, a release file with a wrong checksum;
+a write that reads back different; unplugging mid-write; restore of a backup with a wrong checksum; the
+settings area never written; option bytes never touched. Then one run on the user's NanoVNA, only with the
+backup taken and checked first.
+
+## Open
+
+- **(my call)** How the flasher talks USB: Python with pyusb and a bundled libusb, so no separate tool to
+  install. The alternative is calling `dfu-util`.
+- **(verify)** Windows may need a driver (WinUSB) for the DFU device; to check before promising Windows.
