@@ -1,6 +1,9 @@
 """Installing firmware on a 2.8" NanoVNA-H (docs/plans/firmware-and-flasher.md)."""
 
 import hashlib
+import re
+from datetime import datetime
+from pathlib import Path
 
 # The STM32F072's 128 KB of flash: the program gets the first 96 KB; NanoVNA-D keeps its settings and
 # calibration in the last 32 KB (hardware.h SAVE_CONFIG_ADDR / SAVE_PROP_CONFIG_ADDR, and flash0/flash7
@@ -38,3 +41,121 @@ def check_firmware(data: bytes, expected_sha256: str | None = None) -> None:
         raise FirmwareError("This firmware is for the 4\" NanoVNA-H4 (STM32F303 chip), not the 2.8\" NanoVNA-H.")
     if b"STM32F072" not in data:
         raise FirmwareError("This file isn't NanoVNA-H firmware: it doesn't name the H's STM32F072 chip.")
+
+
+FLASH_SIZE = 128 * 1024
+PAGE_SIZE = 2048  # FLASH_PAGESIZE 0x800 in NanoVNA-D's hardware.h
+
+
+class DfuError(Exception):
+    """The DFU installer didn't answer or went away (unplugged)."""
+
+
+def flash_size(layout: str) -> int | None:
+    """Bytes of flash at 0x08000000 in a DfuSe memory description such as
+    "@Internal Flash  /0x08000000/064*002Kg" (64 sectors of 2 KB); None if it doesn't describe that."""
+    m = re.fullmatch(r"@[^/]*/0x0*8000000/((?:\d+\*\d+[ KM][a-g],?)+)", layout.strip())
+    if not m:
+        return None
+    unit = {" ": 1, "K": 1024, "M": 1024 * 1024}
+    return sum(int(n) * int(size) * unit[u]
+               for n, size, u in re.findall(r"(\d+)\*(\d+)([ KM])[a-g]", m.group(1)))
+
+
+# DFU mode is in the chip's ROM: a failed install can't stop it from starting DFU again.
+_FAILED = "Install failed. Your NanoVNA is safe: install again or restore the backup."
+
+
+class FlashError(Exception):
+    """Backing up, installing or restoring didn't work; the message says what state the NanoVNA is in."""
+
+
+class Flasher:
+    """Installs, backs up and restores through `dfu`: anything with memory_layout(), read(address,
+    length), erase_page(address), write(address, data) and leave(). There's deliberately nothing for
+    option bytes or a whole-chip erase (criterion 6)."""
+
+    def __init__(self, dfu, now=datetime.now):
+        self.dfu = dfu
+        self.now = now
+
+    def _check_device(self) -> None:
+        """Go on only with the F072's 128 KB of flash at 0x08000000 (criterion 2)."""
+        try:
+            layout = self.dfu.memory_layout()
+        except DfuError as e:
+            raise FlashError(f"Couldn't reach the NanoVNA ({e}). Nothing was changed: check the cable, "
+                             "put it in DFU mode and try again.") from e
+        if flash_size(layout) != FLASH_SIZE:
+            raise FlashError("This isn't a NanoVNA-H in DFU mode (its memory doesn't match). Nothing was "
+                             "changed.")
+
+    def backup(self, backup_dir) -> Path:
+        """Save all 128 KB (program, settings, calibration) with its SHA-256 beside it (criterion 3)."""
+        self._check_device()
+        try:
+            data = self.dfu.read(FLASH_START, FLASH_SIZE)
+        except DfuError as e:
+            raise FlashError(f"Couldn't back up the NanoVNA ({e}). Nothing was changed: check the cable "
+                             "and try again.") from e
+        if len(data) != FLASH_SIZE:
+            raise FlashError(f"The backup came back {len(data):,} bytes, not {FLASH_SIZE:,}. Nothing was "
+                             "changed: try again.")
+        try:
+            Path(backup_dir).mkdir(parents=True, exist_ok=True)
+            path = self._new_backup_file(Path(backup_dir), data)
+            Path(f"{path}.sha256").write_text(f"{hashlib.sha256(data).hexdigest()}  {path.name}\n")
+        except OSError as e:
+            raise FlashError(f"Couldn't save the backup in {backup_dir} ({e.strerror}). Nothing was "
+                             "changed: pick another folder.") from e
+        return path
+
+    def _new_backup_file(self, folder: Path, data: bytes) -> Path:
+        """Write `data` to a new file, never over an older backup (it may hold the only stock copy)."""
+        stem = f"nanovna-h-backup-{self.now():%Y-%m-%d-%H%M%S}"
+        for n in range(1, 100):
+            path = folder / (f"{stem}.bin" if n == 1 else f"{stem}-{n}.bin")
+            try:
+                with open(path, "xb") as f:   # "x": fails if the file exists
+                    f.write(data)
+                return path
+            except FileExistsError:
+                continue
+        raise FlashError(f"Too many backups named {stem} in {folder}. Nothing was changed.")
+
+    def install(self, firmware: bytes, backup_dir, expected_sha256: str | None = None) -> None:
+        check_firmware(firmware, expected_sha256)   # before any USB traffic
+        self.backup(backup_dir)
+        self._write_flash(firmware)
+
+    def restore(self, backup_file, backup_dir) -> None:
+        """Put back a backup the flasher saved: all 128 KB, settings and calibration too (criterion 9)."""
+        backup_file = Path(backup_file)
+        data = backup_file.read_bytes()
+        checksum_file = backup_file.with_name(backup_file.name + ".sha256")
+        try:
+            published = (checksum_file.read_text().split() or [""])[0].lower()   # "<sha256>  <name>"
+        except FileNotFoundError:
+            raise FlashError(f"There's no checksum file ({checksum_file.name}) beside the backup, so it can't "
+                             "be checked. Nothing was changed.") from None
+        if hashlib.sha256(data).hexdigest() != published:
+            raise FlashError("The backup doesn't match its checksum: it's damaged or was changed. Nothing "
+                             "was changed.")
+        if len(data) != FLASH_SIZE:
+            raise FlashError(f"The backup is {len(data):,} bytes, not the {FLASH_SIZE:,} a NanoVNA-H backup "
+                             "has. Nothing was changed.")
+        self.backup(backup_dir)   # what's on the NanoVNA now may hold a newer calibration
+        self._write_flash(data)
+
+    def _write_flash(self, data: bytes) -> None:
+        """Erase the pages `data` covers, write it from the start of flash, read it back, then leave DFU."""
+        try:
+            for page in range(FLASH_START, FLASH_START + len(data), PAGE_SIZE):
+                self.dfu.erase_page(page)
+            self.dfu.write(FLASH_START, data)
+            written = self.dfu.read(FLASH_START, len(data))
+        except DfuError as e:   # unplugged or switched off partway (criterion 8)
+            raise FlashError(f"{_FAILED} ({e})") from e
+        if written != data:   # criterion 7
+            raise FlashError(_FAILED)
+        self.dfu.leave()
