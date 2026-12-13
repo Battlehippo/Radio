@@ -41,7 +41,9 @@ installing the wrong board's file.
 
 1. **Entering DFU:** the flasher tells the user to switch off, hold the jog switch in, switch on and let go
    (the screen goes white). It never sends `reset dfu` (the DipStick-H README says entering DFU from the
-   firmware hangs the H) and never needs the serial port.
+   firmware hangs the H) and never needs the serial port. It waits for Enter; `--in-dfu` skips the wait
+   when the NanoVNA is already in DFU mode. With no keyboard (stdin not a terminal, as in Claude Code's `!`)
+   it stops, says why and points to `--in-dfu` (found 2026-12-13: it had just said "Stopped").
 2. **Finding the device:** only USB ID 0483:df11. It reads the DFU memory description and goes on only if
    it shows internal flash at 0x08000000 of 128 KB. The user's unit reports `@Internal Flash  /0x08000000/064*0002Kg` (hand test 2026-12-13). It came up in DFU mode in state dfuERROR (status 0x0A) and refused every command until cleared, so the flasher first clears an error or aborts a half-done transfer, as dfu-util does at start.
    Anything else: "This isn't a NanoVNA-H in DFU mode", nothing written.
