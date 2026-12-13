@@ -42,8 +42,9 @@ class UsbDfu:
             raise DfuError(f"USB error: {error}") from error
 
 
-def open_dfu(find=usb.core.find) -> DfuSeDevice:
+def open_dfu(find=None) -> DfuSeDevice:
     """The NanoVNA in DFU mode (USB 0483:df11), its internal-flash interface selected."""
+    find = find or usb.core.find   # looked up now, not at import (the tests' no-real-USB guard)
     try:
         import libusb_package
         backend = libusb_package.get_libusb1_backend()
