@@ -24,6 +24,10 @@ updates:
     directory: "/matchet"
     schedule:
       interval: weekly
+    ignore:
+      # Pinned to 3.50.0 because pywebview's "gtk" extra pins it (pywebview 6.2.1). 3.58.1 hangs the
+      # Linux app: TypeError in pywebview's gtk.py on_load_finish (PR #34). Remove when pywebview moves.
+      - dependency-name: "pygobject"
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
