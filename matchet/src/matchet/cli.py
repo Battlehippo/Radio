@@ -7,6 +7,7 @@ NanoVNA, a device problem) or the command was used wrongly.
 import argparse
 import re
 import sys
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -15,6 +16,7 @@ from serial.tools import list_ports
 from matchet.antenna import TYPES
 from matchet.bands import BANDS, WIDE
 from matchet.device import DeviceError, NanoVNA, find_port
+from matchet.flasher import FirmwareError, FlashError, Flasher, check_backup, check_firmware
 from matchet.balun import CONNECTIONS, RATIOS
 from matchet.measure import (SECONDS_PER_BAND, BandMeasurement, band_for_target, check_bands, measure_band,
                               measure_bands, measure_cable, measure_choke, measure_loss, measure_transformer)
@@ -27,8 +29,15 @@ def connect(port: str | None) -> NanoVNA:
     return NanoVNA.open(port or find_port(list_ports.comports()))
 
 
-def main(argv: list[str] | None = None, connect=connect) -> int:
+def open_dfu():
+    # The USB side (pyusb) comes with the hardware test: plan test point 5.
+    raise FlashError("Talking to the NanoVNA's DFU mode over USB isn't built yet.")
+
+
+def main(argv: list[str] | None = None, connect=connect, open_dfu=open_dfu) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["flash"]:
+        return _flash(argv[1:], connect, open_dfu)
     if argv[:1] == ["cable"]:
         return _cable(argv[1:], connect)
     if argv[:1] == ["balun"]:
@@ -179,3 +188,90 @@ def _two_port(args, connect) -> int:
     except (DeviceError, ValueError, OSError) as error:
         print(f"matchet: {error}", file=sys.stderr)
         return 2
+
+
+def _flash(argv, connect, open_dfu) -> int:
+    """matchet flash FILE: back up the NanoVNA-H, then install FILE (docs/plans/firmware-and-flasher.md)."""
+    parser = argparse.ArgumentParser(prog="matchet flash", description="Install firmware on a 2.8\" NanoVNA-H.")
+    parser.add_argument("file", type=Path, nargs="?", help="the firmware .bin file to install")
+    parser.add_argument("--sha256", metavar="HEX", help="the release's published SHA-256 for the file (SHA256SUMS.txt)")
+    parser.add_argument("--restore", type=Path, metavar="BACKUP", help="put back a backup this command saved")
+    parser.add_argument("--backup-only", action="store_true", help="only save a backup; write nothing")
+    parser.add_argument("--backups", type=Path,
+                        help="folder for the backup (default: Documents/Matchet/NanoVNA backups in your home folder)")
+    args = parser.parse_args(argv)
+    # Somewhere the user can see and keep: a backup may be the only copy of the stock firmware.
+    args.backups = args.backups or Path.home() / "Documents" / "Matchet" / "NanoVNA backups"
+    if [args.file is not None, args.restore is not None, args.backup_only].count(True) != 1:
+        parser.error("give one of: a firmware file, --restore BACKUP, or --backup-only")
+    if args.sha256 is not None and args.file is None:
+        parser.error("--sha256 checks a firmware file: give the file too")
+    try:
+        if args.file is not None:
+            try:
+                firmware = args.file.read_bytes()
+            except OSError as error:
+                raise FirmwareError(f"Can't read {args.file}: {error.strerror}.") from error
+            if args.sha256 is not None and not re.fullmatch(r"[0-9a-fA-F]{64}", args.sha256):
+                raise FirmwareError(f"{args.sha256!r} isn't a SHA-256: that's 64 hex digits (0-9, a-f).")
+            # Before asking for DFU mode: no point for a file that won't install.
+            check_firmware(firmware, args.sha256)
+        if args.restore is not None:
+            check_backup(args.restore)   # the same, for a backup
+        _wait_for_dfu_mode()
+        flasher = Flasher(open_dfu())
+        if args.backup_only:
+            print(f"Backed up to {flasher.backup(args.backups)}")
+        elif args.restore is not None:
+            before = flasher.restore(args.restore, backup_dir=args.backups)
+            print(f"Backed up what was on it to {before}\nRestored {args.restore.name}.")
+        else:
+            backup = flasher.install(firmware, backup_dir=args.backups, expected_sha256=args.sha256)
+            print(f"Backed up to {backup}\nInstalled {args.file.name}.")
+        if not args.backup_only:
+            print(_running_now(connect))
+        return 0
+    except KeyboardInterrupt:   # while backing up or leaving DFU: nothing half-written
+        print("matchet: Stopped. Your NanoVNA is safe: switch it off and on.", file=sys.stderr)
+        return 2
+    except (FirmwareError, FlashError, OSError) as error:
+        print(f"matchet: {error}", file=sys.stderr)
+        if getattr(error, "backup", None):
+            print(f"Your backup is {error.backup}. To put it back: matchet flash --restore {error.backup}",
+                  file=sys.stderr)
+        return 2
+
+
+DFU_STEPS = """Put the NanoVNA in DFU mode (its built-in installer):
+  1. Switch it off. Connect it to this computer by USB.
+  2. Push in and hold the jog switch, then switch the NanoVNA on.
+  3. Let go of the jog switch. The screen goes white: that's DFU mode.
+(Not from the NanoVNA's menu: on the 2.8" NanoVNA-H, entering DFU from the firmware can hang it.)"""
+
+
+def _wait_for_dfu_mode() -> None:
+    """Criterion 1: say how, then wait for Enter. Ctrl-C or Ctrl-D there stops with nothing changed."""
+    print(DFU_STEPS)
+    try:
+        input("Press Enter when the screen is white. ")
+    except (KeyboardInterrupt, EOFError):
+        raise FlashError("Stopped. Nothing was changed.") from None
+
+
+_pause = time.sleep
+
+
+def _running_now(connect, tries=5) -> str:
+    """Criterion 10: once out of DFU mode the NanoVNA restarts and comes back as a serial port, which
+    takes a moment: ask it for its version."""
+    for attempt in range(tries):
+        try:
+            nano = connect(None)
+            try:
+                return f"Now running firmware {nano.ask('version')[0]}."
+            finally:
+                nano.close()
+        except DeviceError:
+            if attempt < tries - 1:
+                _pause(1)
+    return "The NanoVNA didn't come back over USB: switch it off and on, then check its version."
