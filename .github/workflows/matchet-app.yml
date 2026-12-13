@@ -31,7 +31,7 @@ jobs:
           python-version: "3.12"
       - name: GTK and WebKit for the Linux window (and a virtual screen for the self-test)
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y pkg-config libcairo2-dev libgirepository1.0-dev gir1.2-webkit2-4.1 xvfb
+        run: sudo apt-get update && sudo apt-get install -y pkg-config libcairo2-dev libgirepository-2.0-dev gir1.2-webkit2-4.1 xvfb
       - run: pip install -r requirements-app.txt
       # Audit what this OS's build ships, before building it (QA 2026-11-16): matchet-tests.yml audits
       # only the dev tools, and the app's Windows- and Linux-only packages install only here. A known
