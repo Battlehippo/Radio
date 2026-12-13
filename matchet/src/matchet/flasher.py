@@ -67,7 +67,30 @@ _FAILED = "Install failed. Your NanoVNA is safe: install again or restore the ba
 
 
 class FlashError(Exception):
-    """Backing up, installing or restoring didn't work; the message says what state the NanoVNA is in."""
+    """Backing up, installing or restoring didn't work; the message says what state the NanoVNA is in.
+    `backup` is the backup saved before it failed, if there was one."""
+
+    backup = None
+
+
+def check_backup(backup_file) -> bytes:
+    """A backup this flasher saved, intact: its .sha256 matches and it's all 128 KB (criterion 9).
+    Returns its bytes; refuses with FlashError before any USB traffic."""
+    backup_file = Path(backup_file)
+    data = backup_file.read_bytes()
+    checksum_file = backup_file.with_name(backup_file.name + ".sha256")
+    try:
+        published = (checksum_file.read_text().split() or [""])[0].lower()   # "<sha256>  <name>"
+    except FileNotFoundError:
+        raise FlashError(f"There's no checksum file ({checksum_file.name}) beside the backup, so it can't "
+                         "be checked. Nothing was changed.") from None
+    if hashlib.sha256(data).hexdigest() != published:
+        raise FlashError("The backup doesn't match its checksum: it's damaged or was changed. Nothing "
+                         "was changed.")
+    if len(data) != FLASH_SIZE:
+        raise FlashError(f"The backup is {len(data):,} bytes, not the {FLASH_SIZE:,} a NanoVNA-H backup "
+                         "has. Nothing was changed.")
+    return data
 
 
 class Flasher:
@@ -123,29 +146,26 @@ class Flasher:
                 continue
         raise FlashError(f"Too many backups named {stem} in {folder}. Nothing was changed.")
 
-    def install(self, firmware: bytes, backup_dir, expected_sha256: str | None = None) -> None:
+    def install(self, firmware: bytes, backup_dir, expected_sha256: str | None = None) -> Path:
         check_firmware(firmware, expected_sha256)   # before any USB traffic
-        self.backup(backup_dir)
-        self._write_flash(firmware)
-
-    def restore(self, backup_file, backup_dir) -> None:
-        """Put back a backup the flasher saved: all 128 KB, settings and calibration too (criterion 9)."""
-        backup_file = Path(backup_file)
-        data = backup_file.read_bytes()
-        checksum_file = backup_file.with_name(backup_file.name + ".sha256")
+        backup = self.backup(backup_dir)
         try:
-            published = (checksum_file.read_text().split() or [""])[0].lower()   # "<sha256>  <name>"
-        except FileNotFoundError:
-            raise FlashError(f"There's no checksum file ({checksum_file.name}) beside the backup, so it can't "
-                             "be checked. Nothing was changed.") from None
-        if hashlib.sha256(data).hexdigest() != published:
-            raise FlashError("The backup doesn't match its checksum: it's damaged or was changed. Nothing "
-                             "was changed.")
-        if len(data) != FLASH_SIZE:
-            raise FlashError(f"The backup is {len(data):,} bytes, not the {FLASH_SIZE:,} a NanoVNA-H backup "
-                             "has. Nothing was changed.")
-        self.backup(backup_dir)   # what's on the NanoVNA now may hold a newer calibration
-        self._write_flash(data)
+            self._write_flash(firmware)
+        except FlashError as error:
+            error.backup = backup   # so the message can say where it is (criterion 8)
+            raise
+        return backup
+
+    def restore(self, backup_file, backup_dir) -> Path:
+        """Put back a backup the flasher saved: all 128 KB, settings and calibration too (criterion 9)."""
+        data = check_backup(backup_file)
+        before = self.backup(backup_dir)   # what's on the NanoVNA now may hold a newer calibration
+        try:
+            self._write_flash(data)
+        except FlashError as error:
+            error.backup = before
+            raise
+        return before
 
     def _write_flash(self, data: bytes) -> None:
         """Erase the pages `data` covers, write it from the start of flash, read it back, then leave DFU."""
@@ -156,6 +176,8 @@ class Flasher:
             written = self.dfu.read(FLASH_START, len(data))
         except DfuError as e:   # unplugged or switched off partway (criterion 8)
             raise FlashError(f"{_FAILED} ({e})") from e
+        except KeyboardInterrupt:   # Ctrl-C partway: the same state as unplugging
+            raise FlashError(f"Stopped partway. {_FAILED}") from None
         if written != data:   # criterion 7
             raise FlashError(_FAILED)
         self.dfu.leave()
