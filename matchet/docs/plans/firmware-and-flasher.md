@@ -49,15 +49,20 @@ installing the wrong board's file.
    `nanovna-h-backup-<date-time>.bin` with its SHA-256 beside it, in a folder the user can see. If the
    backup fails or comes back the wrong size, nothing is written.
 4. **Checking the file:** a file is installed only if all hold, else a clear refusal and nothing written:
-   - size above 0 and at most 128 KB;
-   - its first two words look like an STM32F072 program: stack pointer inside the F072's RAM and reset
-     address inside flash, odd (Thumb code) **(verify the RAM size, 16 KB, from the datasheet)**; an H4
-     file (STM32F303, more RAM) fails this;
+   - size above 0 and at most 96 KB, the program area (larger would overwrite the calibration, see 5);
+   - its first two words look like an STM32F072 program: stack pointer inside the F072's 16 KB of RAM
+     (0x20000000-0x20004000) and reset address inside the file, odd (Thumb code). Verified 2026-12-13 in
+     NanoVNA-D's `NANOVNA_STM32_F072/STM32F072xB.ld` (ram0 16k, flash0 96k);
+   - it names the H's chip: the text `STM32F072` (the platform `info` prints) is in the file and
+     `STM32F303` (the H4's) is not. The stack check alone can't tell them apart: NanoVNA-D v1.2.46's H and
+     H4 files both start with stack 0x20000100 (checked 2026-12-13);
    - a Matchet firmware release: its SHA-256 matches the release's SHA256SUMS.txt. A file from elsewhere
      (stock NanoVNA-D, the user's backup) needs the user to confirm its source.
-5. **Calibration kept:** the flasher writes only the program area and leaves NanoVNA-D's saved settings and
-   calibration pages alone **(verify their address in NanoVNA-D's source)**. If it can't tell where they
-   are, it says the calibration may be lost before going on, and the backup holds it.
+5. **Calibration kept:** the flasher writes only the program area, 0x08000000-0x08017FFF (96 KB), and never
+   the last 32 KB, 0x08018000-0x0801FFFF, where NanoVNA-D keeps its settings (2 KB) and 5 calibration slots
+   (6 KB each). From NanoVNA-D's `hardware.h` (SAVE_CONFIG_ADDR, SAVE_PROP_CONFIG_ADDR) and the F072 linker
+   file's flash7, read 2026-12-13 on master; the user's unit runs 1.2.43, so the first backup confirms the
+   same layout. Flash pages are 2 KB (FLASH_PAGESIZE 0x800).
 6. **Never:** option bytes (the chip's protection settings), read-out protection, or a full chip erase.
 7. **Write, then verify:** after writing, the flasher reads the area back and compares. A mismatch:
    "Install failed. Your NanoVNA is safe: install again or restore the backup."
