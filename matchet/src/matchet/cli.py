@@ -200,6 +200,8 @@ def _flash(argv, connect, open_dfu) -> int:
     parser.add_argument("--backup-only", action="store_true", help="only save a backup; write nothing")
     parser.add_argument("--backups", type=Path,
                         help="folder for the backup (default: Documents/Matchet/NanoVNA backups in your home folder)")
+    parser.add_argument("--in-dfu", action="store_true",
+                        help="the NanoVNA is already in DFU mode (white screen): don't wait for Enter")
     args = parser.parse_args(argv)
     # Somewhere the user can see and keep: a backup may be the only copy of the stock firmware.
     args.backups = args.backups or Path.home() / "Documents" / "Matchet" / "NanoVNA backups"
@@ -219,7 +221,8 @@ def _flash(argv, connect, open_dfu) -> int:
             check_firmware(firmware, args.sha256)
         if args.restore is not None:
             check_backup(args.restore)   # the same, for a backup
-        _wait_for_dfu_mode()
+        if not args.in_dfu:
+            _wait_for_dfu_mode()
         try:
             flasher = Flasher(open_dfu())
         except DfuError as error:
@@ -258,8 +261,14 @@ def _wait_for_dfu_mode() -> None:
     print(DFU_STEPS)
     try:
         input("Press Enter when the screen is white. ")
-    except (KeyboardInterrupt, EOFError):
+    except KeyboardInterrupt:
         raise FlashError("Stopped. Nothing was changed.") from None
+    except EOFError:
+        if sys.stdin.isatty():   # Ctrl-D at a terminal: the person chose to stop
+            raise FlashError("Stopped. Nothing was changed.") from None
+        # No keyboard at all, as in Claude Code's `!` (2026-12-13): say so, or it looks like nothing ran.
+        raise FlashError("Stopped: there's no keyboard here to press Enter on. Run this in a terminal, or put "
+                         "the NanoVNA in DFU mode first and add --in-dfu. Nothing was changed.") from None
 
 
 _pause = time.sleep

@@ -201,3 +201,39 @@ def test_no_nanovna_in_dfu_mode_is_a_clear_error_that_changed_nothing(capsys, tm
     code = main(["flash", str(firmware_file), "--backups", str(tmp_path / "b")], open_dfu=none_found)
     err = capsys.readouterr().err
     assert code == 2 and "No NanoVNA in DFU mode" in err and "Nothing was changed" in err
+
+
+# --- no keyboard to press Enter on (found 2026-12-13: Claude Code's `!` runs a command without one) ---
+
+def test_in_dfu_goes_straight_on_without_waiting_for_enter(capsys, tmp_path, firmware_file, enter_pressed):
+    dfu = FakeDfu()
+    code, out, err, opened = run(capsys, [str(firmware_file), "--in-dfu", "--backups", str(tmp_path / "b")], dfu)
+    assert code == 0, err
+    assert enter_pressed == [] and opened == ["dfu"] and bytes(dfu.memory[:len(FIRMWARE)]) == FIRMWARE
+
+
+class FakeStdin:
+    def __init__(self, tty):
+        self.tty = tty
+
+    def isatty(self):
+        return self.tty
+
+
+def no_more_input(prompt=""):
+    raise EOFError
+
+
+def test_with_no_keyboard_it_says_why_it_stopped_and_how_to_go_on(capsys, tmp_path, firmware_file, monkeypatch):
+    monkeypatch.setattr("builtins.input", no_more_input)
+    monkeypatch.setattr("sys.stdin", FakeStdin(tty=False))
+    code, out, err, opened = run(capsys, [str(firmware_file), "--backups", str(tmp_path / "b")])
+    assert code == 2 and opened == []
+    assert "no keyboard" in err.lower() and "--in-dfu" in err and "Nothing was changed" in err
+
+
+def test_ctrl_d_at_a_real_terminal_is_just_stopped(capsys, tmp_path, firmware_file, monkeypatch):
+    monkeypatch.setattr("builtins.input", no_more_input)
+    monkeypatch.setattr("sys.stdin", FakeStdin(tty=True))
+    code, out, err, opened = run(capsys, [str(firmware_file), "--backups", str(tmp_path / "b")])
+    assert code == 2 and "Stopped. Nothing was changed." in err and "--in-dfu" not in err
