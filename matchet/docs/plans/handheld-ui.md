@@ -68,6 +68,52 @@ For trimming an antenna: the preset's band sweeps over and over, each sweep upda
 6. **Restricted band:** one line of notice when the sweep touches one, never a refusal.
 7. Simulator paths: dip below, in and above the band; cursor at both ends; bad readings; the notice.
 
+## Charts: acceptance criteria (user chose SWR + Smith, 2026-12-14)
+
+1. **Opens** from a preset's detail screen (Chart), sweeping the preset's range over and over, as Tune Mode.
+2. **SWR graph:** the sweep across, SWR 1 to 5 up (higher clipped at the top), grid lines at SWR 1.5, 2
+   and 3 with their labels, and the band's own edges marked.
+3. **Smith chart:** the outer circle, the resistance line, the r = 1 circle (50 ohm), and the SWR 2 circle;
+   readings outside the circle are drawn on its edge.
+4. **A cursor** on either chart, moved a sweep point at a time with the jog, starting mid-band; under the
+   chart its frequency, SWR and impedance (R + jX ohm).
+5. **Switching and leaving with the jog alone:** press moves the focus from the cursor to the buttons
+   (Back, and SWR/Smith to switch), where left/right pick and press acts; touch works on the buttons.
+6. **No flashing:** each sweep erases the old trace and draws the new one; nothing clears the screen.
+   Tested as Tune Mode is: an update ends up pixel for pixel as a full redraw.
+7. **Bad readings:** a point that isn't a number is left out; none at all says "No reading"; a sweep
+   that doesn't finish leaves the last good one.
+8. **Restricted band:** one line of notice, never a refusal.
+9. **Fits the NanoVNA's RAM:** the readings are kept once (complex S11, from which SWR and impedance are
+   worked out on the PC-tested side), and Tune Mode and Charts share the memory for what's on the screen.
+10. Simulator paths: both charts, cursor at both ends, the focus on each button, bad readings, the notice.
+11. **Quick-glance look** (user, 2026-12-14, after a 2 m duck read SWR 8.5 everywhere, a flat line on the
+    fixed 1 to 5 scale):
+    - The scale's top fits the band's highest SWR: 3, 5, 10 or 25. It goes up at once and down only under
+      80% of the next step down, so a reading on a boundary doesn't make it jump.
+    - Zones behind the graph: green under 1.5, yellow to 3, red above. Erasing the trace paints the zones
+      back.
+    - A headline: the best SWR big, in its zone's color, with where it is (to the kHz).
+    - The band's edges are labeled under the graph; the trace is 2 px thick; the cursor's frequency is to
+      the kHz.
+    - The title is the preset's name; a restricted band says "Restricted band" beside it.
+12. **Refined on the NanoVNA** (user, 2026-12-14):
+    - "Best SWR at 148.254 MHz" is a line of its own above the big value (wide values ran into it).
+    - The SWR graph spans the band, its edges at the graph's sides; the margins are swept but not drawn,
+      and the trace is cut exactly at the edges.
+    - Beside the big value, which way to trim and about how much: "Shorten" or "Lengthen" and "about
+      1.5%" (|dip - band middle| / middle: resonance rises as an antenna shortens, roughly in proportion);
+      "In the band"; "past the sweep" when the lowest point is the sweep's first or last; "Check the
+      antenna" when nothing reads under 10.
+    - The cursor stays in the band; under the graph, its frequency (to the kHz) and SWR. No impedance.
+    - The trim amount follows an antenna type picked per preset with a third button on Chart (Dipole,
+      Vertical, EFHW, Other; Dipole first; kept until power-off, no flash writes). A full-size quarter-wave
+      element is about 234 / f(MHz) ft, so the trim is about 2808 x |1/middle - 1/dip| in per element:
+      "16.7 in/leg" for a dipole, the same for a vertical, twice for an EFHW; Other (loaded, coiled) shows
+      the percent. Feet from 100 in. The widest value beside the longest line stays on screen (tested).
+    - NanoVNA-D builds with -ffast-math: no NaN or infinity in the screens' code; bad readings are
+      checked by their bits; the tests also run against the screens built that way (fast-math-test).
+
 ## Seams to test at (confirmed by the user 2026-12-14)
 
 1. **Screen model to pixels** (simulator): what's on screen for a given state; catches layout and text
