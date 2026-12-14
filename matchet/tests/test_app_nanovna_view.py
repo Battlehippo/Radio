@@ -94,3 +94,17 @@ def test_the_marker_is_refused_when_the_window_has_left_the_page():
     api._current_url = lambda: "https://example.com/"
     answer = api.move_marker(0)
     assert answer["ok"] is False and "Only Matchet's own page" in answer["error"]
+
+
+def test_preset_groups_for_the_quick_selections():
+    # docs/plans/app-layout.md: the groups in order; ham split at 30 MHz, the top of HF.
+    assert Api(connect=None).preset_groups() == [
+        {"group": "Ham HF", "presets": ["160m", "80m", "60m", "40m", "30m", "20m", "17m", "15m", "12m", "10m"]},
+        {"group": "Ham VHF/UHF", "presets": ["6m", "2m", "1.25m", "70cm", "33cm", "23cm"]},
+        {"group": "LoRa", "presets": ["LoRa 915"]},
+        {"group": "Aircraft", "presets": ["Airband", "ADS-B"]},
+        {"group": "Marine", "presets": ["Marine VHF"]},
+        {"group": "Weather", "presets": ["NOAA weather"]},
+        {"group": "Personal radio", "presets": ["CB", "MURS", "GMRS/FRS"]},
+        {"group": "Broadcast", "presets": ["FM broadcast"]},
+    ]
