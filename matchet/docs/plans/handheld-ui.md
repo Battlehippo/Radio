@@ -114,6 +114,26 @@ For trimming an antenna: the preset's band sweeps over and over, each sweep upda
     - NanoVNA-D builds with -ffast-math: no NaN or infinity in the screens' code; bad readings are
       checked by their bits; the tests also run against the screens built that way (fast-math-test).
 
+## Antenna Check: acceptance criteria (user chose "every band at once", 2026-12-14)
+
+1. **Opens** from two rows at the top of the preset list: "Check HF bands" (160, 80, 60, 40, 30, 20, 17,
+   15, 12 and 10m) and "Check VHF/UHF" (6m, 2m, 1.25m, 70cm). The jog reaches them up from the first preset.
+2. **Sweeps each band's preset in turn**, one finished sweep each, and fills its row as it goes: the
+   band, then "..." waiting or "Sweeping" for the one under way.
+3. **A row's verdict:** the best SWR inside the band, in its zone's color (green under 1.5, yellow to 3,
+   red above); "dip below" or "dip above" when the sweep's lowest point is outside the band and the band's
+   best is 1.5 or more (a good band has nothing to trim: found in the simulator, a flat 1.20 said "dip below"); ">10" when
+   nothing reads under 10; "No reading" when nothing reads at all. Never a number from an unfinished sweep.
+4. **Then:** the jog moves over the rows and the buttons (Back, Again); a row pressed or tapped opens that
+   band's Chart; Again sweeps the set again; Back goes to the list.
+5. **No flashing:** only the rows that changed redraw; an update ends up pixel for pixel as a full
+   redraw (tested). Each row is remembered in a few bytes, not as text: RAM is short.
+6. **Restricted bands:** none of the two sets' sweeps touch one (checked against the generated 15.205(a)
+   table, 2026-12-14), so there's no notice to show; a set that touches one would need Chart's line.
+7. **On the air:** each band gets one sweep at the NanoVNA's test level; after the last it keeps sweeping
+   that band, as Tune and Chart do, until the screen is left.
+8. Simulator paths: both sets waiting, part done, done with every verdict, each row and button focused.
+
 ## Seams to test at (confirmed by the user 2026-12-14)
 
 1. **Screen model to pixels** (simulator): what's on screen for a given state; catches layout and text
