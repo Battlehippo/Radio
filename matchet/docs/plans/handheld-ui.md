@@ -199,6 +199,27 @@ phase gives the delay, so the length at a known velocity factor; where it starts
 7. Simulator paths: Home with four buttons, the setup with each coax and length, the result for open,
    short, no echo, rough and too long.
 
+## Distance to fault: acceptance criteria (2026-12-14; inside the cable check, as the app: no second sweep)
+
+The app's fault.py: the sweep's S11, Hann-windowed, turned back by 4 pi f d / (VF c) and summed, gives the
+echo from distance d (an inverse Fourier transform, band-pass mode).
+
+1. **The cable result gets a second button,** Echoes, beside Back: tilting moves between them, press acts.
+   On the echo view it reads Length and switches back. Back still stops the sweep.
+2. **The echo view:** echo level (0 to -60 dB) against distance (0 to the longest picked, in feet), one
+   pixel column per distance (200), from the same sweep; up to 5 echoes listed biggest first, each a
+   local peak at most 25 dB under the biggest and above -45 dB (the app's rules), as "32.9 ft -1.0 dB far
+   end". Labels as the app: far end within the resolution of the measured length, near end within it of
+   0, else partway. The resolution (VF x c / span) on the title line.
+3. **No new RAM for the plot:** the cable check keeps its last sweep in the S11 buffer Tune and Chart use;
+   the plot and echoes are worked out when drawn, into the screens' shared buffer. A sine and cosine per
+   distance, then a rotation per point (the F072 has no floating-point unit): time on the unit to be
+   measured.
+4. **Expected values from the app's fault.py** with its grid set to 200 points, on the same synthetic
+   sweeps: distances exact, levels within 0.2 dB (single precision here).
+5. **No flashing:** only changed columns and lines redraw; an update ends up as a full redraw (tested).
+6. Simulator paths: echoes for open, short, a fault partway, a load with a fault, no reading.
+
 ## Next on the handheld (user 2026-12-14, in this order after the transformer test)
 
 Cable check (length or velocity factor from a coax list, far end, loss); distance to fault (each distance
