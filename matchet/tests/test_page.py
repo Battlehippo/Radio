@@ -68,7 +68,8 @@ window.pywebview = {api: {}};
 setTimeout(() => {
   Object.assign(window.pywebview.api, {
     bands: async () => ["160m", "80m", "40m", "20m", "2m", "70cm"],
-    preset_groups: async () => [{group: "Ham HF", presets: ["40m", "20m"]}, {group: "Aircraft", presets: ["Airband", "ADS-B"]}],
+    preset_groups: async () => [{group: "Ham HF", presets: ["160m", "80m", "40m", "20m"]}, {group: "Ham VHF/UHF", presets: ["2m", "70cm"]},
+                                {group: "Aircraft", presets: ["Airband", "ADS-B"]}],
     nanovna: async () => window.__nanovna,
     settings: async () => window.__settings,
     set_quiz: async (on) => { window.__saved.push(on); return window.__saveAnswer; },
@@ -163,36 +164,53 @@ def test_sweep_waits_until_python_is_reachable(page: Page):
     expect(page.get_by_role("button", name="Sweep")).to_be_disabled()
 
 
-def test_the_band_list_comes_from_python_and_starts_on_choose_a_band(app: Page):
-    band = app.get_by_label("Band", exact=True)
-    expect(band).to_have_value("")
-    expect(band.locator("option")).to_have_count(9)  # "Choose a band" + 6 bands + Airband, ADS-B (presets)
-    expect(band.locator("option").first).to_have_text("Choose a band")
+# The band buttons replaced the Band list (2026-12-14): the pressed button is the band Sweep and Live repeat.
+def band_button(app, name):
+    return app.get_by_role("navigation", name="Quick selections").get_by_role("button", name=name, exact=True)
+
+
+def test_the_band_buttons_come_from_python_and_none_is_chosen_at_first(app: Page):
+    expect(app.get_by_role("group", name="Ham HF").get_by_role("button")).to_have_text(["160m", "80m", "40m", "20m"])
+    expect(app.get_by_role("navigation", name="Quick selections").locator("[aria-pressed=true]")).to_have_count(0)
+    expect(app.get_by_label("Band", exact=True)).to_have_count(0)  # no Band list any more
 
 
 def test_sweep_shows_the_report_and_both_plots(app: Page):
-    app.get_by_label("Band", exact=True).select_option("40m")
     app.get_by_label("Target").fill("7.074")
     app.get_by_role("button", name="Sweep").click()
     expect(app.locator("#report")).to_contain_text("Best match: SWR 1.20 at 7.150 MHz")
     expect(app.locator("#swr svg.test-swr")).to_be_visible()
     expect(app.locator("#smith svg.test-smith")).to_be_visible()
-    assert app.evaluate("window.__calls") == [["40m", "7.074", 101]]
+    assert app.evaluate("window.__calls") == [["", "7.074", 101]]  # the target picks its band
 
 
 def test_a_target_alone_is_sent_with_no_band_and_the_band_used_is_shown(app: Page):
     app.evaluate('window.__answer = Object.assign({}, window.__answer, {band: "2m"})')
     app.get_by_label("Target").fill("146.520")
     app.get_by_role("button", name="Sweep").click()
-    expect(app.get_by_label("Band", exact=True)).to_have_value("2m")
+    expect(band_button(app, "2m")).to_have_attribute("aria-pressed", "true")
+    expect(band_button(app, "40m")).to_have_attribute("aria-pressed", "false")
     assert app.evaluate("window.__calls") == [["", "146.520", 101]]
 
 
-def test_the_chosen_band_is_sent(app: Page):
-    app.get_by_label("Band", exact=True).select_option("2m")
-    app.get_by_role("button", name="Sweep").click()
-    expect(app.locator("#report")).not_to_be_empty()
-    assert app.evaluate("window.__calls")[0][0] == "2m"
+def test_a_band_button_sweeps_it_and_sweep_repeats_it(app: Page):
+    app.evaluate('window.__answer = Object.assign({}, window.__answer, {band: "2m"})')
+    band_button(app, "2m").click()
+    expect(band_button(app, "2m")).to_have_attribute("aria-pressed", "true")
+    app.get_by_role("button", name="Sweep", exact=True).click()
+    app.wait_for_function("window.__calls.length === 2")
+    assert app.evaluate("window.__calls") == [["2m", "", 101], ["2m", "", 101]]
+
+
+def test_typing_a_target_lets_it_pick_its_band(app: Page):
+    app.evaluate('window.__answer = Object.assign({}, window.__answer, {band: "2m"})')
+    band_button(app, "2m").click()
+    expect(band_button(app, "2m")).to_have_attribute("aria-pressed", "true")
+    app.get_by_label(TARGET).fill("7.074")
+    expect(band_button(app, "2m")).to_have_attribute("aria-pressed", "false")
+    app.get_by_role("button", name="Sweep", exact=True).click()
+    app.wait_for_function("window.__calls.length === 2")
+    assert app.evaluate("window.__calls[1]") == ["", "7.074", 101]
 
 
 def test_an_error_is_shown_as_an_alert_and_old_results_are_cleared(app: Page):
@@ -430,7 +448,8 @@ def test_the_connection_line_follows_the_nanovna(app: Page):
 # an assertion (like Robot's `Wait Until Keyword Succeeds`).
 
 def test_live_sweeps_again_and_again_until_stopped(app: Page):
-    app.get_by_label("Band", exact=True).select_option("40m")
+    band_button(app, "40m").click()
+    expect(app.locator("#report")).not_to_be_empty()
     app.get_by_role("button", name="Live").click()
     app.wait_for_function("window.__calls.length >= 3")
     expect(app.get_by_role("status", name="Sweep status")).to_have_text(re.compile(r"Live: pass \d+"))
@@ -458,12 +477,12 @@ def test_stop_lets_the_pass_in_progress_finish(app: Page):
 def test_the_controls_are_locked_during_live(app: Page):
     app.evaluate("window.__hold = true")
     app.get_by_role("button", name="Live").click()
-    for control in (app.get_by_label("Band", exact=True), app.get_by_label(TARGET, exact=True),
+    for control in (band_button(app, "40m"), app.get_by_label(TARGET, exact=True),
                     app.get_by_role("button", name="Sweep")):
         expect(control).to_be_disabled()
     app.get_by_role("button", name="Stop").click()
     app.evaluate("window.__release()")
-    for control in (app.get_by_label("Band", exact=True), app.get_by_label(TARGET, exact=True),
+    for control in (band_button(app, "40m"), app.get_by_label(TARGET, exact=True),
                     app.get_by_role("button", name="Sweep")):
         expect(control).to_be_enabled()
 
@@ -501,11 +520,11 @@ def test_tabs_switch_by_click_and_by_arrow_keys(app: Page):
     cable.click()
     expect(cable).to_have_attribute("aria-selected", "true")
     expect(app.get_by_label("Velocity factor")).to_be_visible()
-    expect(app.get_by_label("Band", exact=True)).to_be_hidden()
+    expect(band_button(app, "40m")).to_be_hidden()
     cable.press("ArrowLeft")
     expect(antenna).to_have_attribute("aria-selected", "true")
     expect(antenna).to_be_focused()
-    expect(app.get_by_label("Band", exact=True)).to_be_visible()
+    expect(band_button(app, "40m")).to_be_visible()
 
 
 def test_check_cable_needs_the_no_antenna_box(app: Page):
@@ -1252,8 +1271,7 @@ def test_a_band_sweep_after_hf_wide_sends_hf_wide_as_the_calibration(app: Page):
         app.get_by_role("button", name=f"Measure {step}").click()
     expect(app.locator("#cal-instruction")).to_contain_text("Calibrated for")
     app.get_by_role("tab", name="Antenna").click()
-    app.get_by_label("Band", exact=True).select_option("40m")
-    app.get_by_role("button", name="Sweep").click()
+    band_button(app, "40m").click()
     expect(app.locator("#report")).to_contain_text("Best match")
     assert app.evaluate("window.__calFor") == ["wide"]  # Python's report says what HF wide means for the band
 
@@ -1504,11 +1522,11 @@ def test_more_than_one_band_swaps_the_band_list_for_boxes(ready: Page):
     expect(app.get_by_role("group", name="Bands")).to_be_hidden()
     app.get_by_label(MULTI).check()
     expect(app.get_by_role("group", name="Bands")).to_be_visible()
-    expect(app.get_by_label("Band", exact=True)).to_be_hidden()
+    expect(band_button(app, "40m")).to_be_hidden()  # the boxes choose the bands
     expect(app.get_by_label(TARGET)).to_be_hidden()
     expect(app.get_by_role("button", name="Live")).to_be_disabled()
     app.get_by_label(MULTI).uncheck()
-    expect(app.get_by_label("Band", exact=True)).to_be_visible()
+    expect(band_button(app, "40m")).to_be_visible()
     expect(app.get_by_role("button", name="Live")).to_be_enabled()
 
 

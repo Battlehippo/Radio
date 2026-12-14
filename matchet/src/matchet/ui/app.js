@@ -13,19 +13,22 @@ let quizOn = true;            // the Show Check yourself box; Python remembers i
 let detailOpen = false;       // a band report's More detail; Python remembers it too
 let quizOpen = false;         // Check yourself unfolded; Python remembers it too
 
+let currentBand = "";  // the band Sweep and Live repeat: the pressed band button; "" lets a target pick its band
+
+// The band lists below (Main band, Calibrate, calibrated for) start with a "Choose" entry, then Python's bands.
+function bandOptions(bands) {
+  const choose = document.createElement("option");
+  choose.value = "";
+  choose.textContent = "Choose a band";
+  return [choose, ...bands.map((band) => {
+    const option = document.createElement("option");
+    option.value = option.textContent = band;
+    return option;
+  })];
+}
+
 function ready() {
   window.pywebview.api.bands().then((bands) => {
-    const select = $("band");
-    const choose = document.createElement("option");
-    choose.value = "";
-    choose.textContent = "Choose a band";
-    select.append(choose);
-    for (const band of bands) {
-      const option = document.createElement("option");
-      option.value = option.textContent = band;
-      select.append(option);
-    }
-    select.value = "";  // or type a target: Python works out its band
     $("band-boxes").replaceChildren(...bands.map((band) => {
       const label = document.createElement("label");
       const box = document.createElement("input");
@@ -35,9 +38,9 @@ function ready() {
       return label;
     }));
     const main = $("main-band");  // an end-fed's band, the one it was cut for
-    main.append(...[...select.options].map((option) => option.cloneNode(true)));
+    main.append(...bandOptions(bands));
     main.options[0].textContent = "Choose";
-    $("cal-band").append(...[...select.options].map((option) => option.cloneNode(true)));
+    $("cal-band").append(...bandOptions(bands));
     const wide = document.createElement("option");
     wide.value = WIDE;
     wide.textContent = "HF wide, 1.8 to 54 MHz (Balun tab)";
@@ -47,7 +50,7 @@ function ready() {
     calFor.options[0].textContent = "Not set";
     calFor.value = "";
     $("cal-band").value = "";
-    showQuickSelections();  // after the copies above: presets are for sweeping, not calibration lists
+    showQuickSelections();
     $("sweep").disabled = false;  // only now can a sweep reach Python
     $("live").disabled = $("multi").checked;  // ticked before Python was ready: Live stays off
     pythonReady = true;
@@ -67,40 +70,43 @@ function ready() {
   setInterval(checkConnection, CHECK_EVERY_MS);
 }
 
-// One fieldset of buttons per preset group; a preset the Band list lacks is added to it, so a result can
-// show the band it swept. Names go in as text, never markup.
+// One fieldset of buttons per preset group. Names go in as text, never markup.
 async function showQuickSelections() {
   const groups = await window.pywebview.api.preset_groups();
-  const select = $("band");
-  const known = new Set([...select.options].map((option) => option.value));
   $("quick").replaceChildren(...groups.map(({ group, presets }) => {
     const set = document.createElement("fieldset");
     const legend = document.createElement("legend");
     legend.textContent = group;
     set.append(legend, ...presets.map((name) => {
-      if (!known.has(name)) {
-        const option = document.createElement("option");
-        option.value = option.textContent = name;
-        select.append(option);
-      }
       const button = document.createElement("button");
       button.type = "button";
       button.textContent = name;
+      button.dataset.band = name;
       button.addEventListener("click", () => quickSweep(name));
       return button;
     }));
     return set;
   }));
+  chooseBand(currentBand);
 }
 
-// A quick selection is the Sweep button on one band: the same checks, lock and status.
+const bandButtons = () => [...$("quick").querySelectorAll("button")];
+
+// The current band, shown by its button pressed (a band with no button, such as "300 MHz", presses none).
+function chooseBand(band) {
+  currentBand = band;
+  for (const button of bandButtons()) button.setAttribute("aria-pressed", String(button.dataset.band === band));
+}
+
+// A band button is the Sweep button on that band: the same checks, lock and status.
 function quickSweep(name) {
   if ($("sweep").disabled || live) return;  // a sweep is already running
-  if ($("multi").checked) $("multi").click();  // back to one band
-  $("band").value = name;
-  $("target").value = "";
+  chooseBand(name);
+  $("target").value = "";  // a target from another band would be refused
   $("controls").requestSubmit();
 }
+
+$("target").addEventListener("input", () => chooseBand(""));  // a typed target picks its own band
 
 let wasConnected = false;  // for noticing a disconnect: unplugged or switched off
 
@@ -188,7 +194,7 @@ async function ask(call) {
 
 const endFed = () => $("antenna-type").value === "efhw";
 // Main band goes only with an end-fed: Python refuses it with any other type.
-const sweepOnce = () => ask(() => window.pywebview.api.sweep($("band").value, $("target").value, POINTS,
+const sweepOnce = () => ask(() => window.pywebview.api.sweep(currentBand, $("target").value, POINTS,
                                                              $("antenna-length").value, $("antenna-type").value,
                                                              endFed() ? $("main-band").value : "",
                                                              $("calibrated-for").value,
@@ -196,7 +202,8 @@ const sweepOnce = () => ask(() => window.pywebview.api.sweep($("band").value, $(
 $("antenna-type").addEventListener("change", () => { $("main-band-field").hidden = !endFed(); });
 
 function lock(locked) {
-  for (const id of ["band", "target", "antenna-length", "antenna-type", "main-band", "calibrated-for", "sweep", "multi",
+  for (const button of bandButtons()) button.disabled = locked;
+  for (const id of ["target", "antenna-length", "antenna-type", "main-band", "calibrated-for", "sweep", "multi",
                     "all-hf"]) {
     $(id).disabled = locked;
   }
@@ -211,6 +218,7 @@ const bandBoxes = () => [...$("band-boxes").querySelectorAll("input")];
 $("multi").addEventListener("change", () => {
   const on = $("multi").checked;
   $("one-band").hidden = on;
+  $("quick").hidden = on;  // the boxes choose the bands
   $("bands").hidden = !on;
   $("live").disabled = on;  // a pass over several bands is too slow to watch a dip move
 });
@@ -251,7 +259,7 @@ function show(answer) {
   $("error").textContent = answer.ok ? "" : answer.error;
   $("notice").textContent = answer.ok && answer.notice ? answer.notice : "";  // text, never markup
   showScreen(answer.ok && answer.screen ? answer.screen : null);  // an error leaves nothing half drawn
-  if (answer.ok && answer.band) $("band").value = answer.band;  // the band actually swept
+  if (answer.ok && answer.band) chooseBand(answer.band);  // the band actually swept
   showLines($("report"), answer.ok ? answer.report : "");  // Python says whether the band is calibrated
   showLines($("detail-text"), answer.ok ? answer.detail || "" : "");  // only a band sweep has detail
   $("detail").hidden = !(answer.ok && answer.detail);

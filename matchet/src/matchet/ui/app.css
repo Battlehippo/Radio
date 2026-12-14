@@ -123,7 +123,10 @@ svg .note-3 { fill: var(--tuner); }
 #layout { display: grid; grid-template-columns: minmax(18rem, 24rem) minmax(0, 1fr) auto; gap: 1.5rem;
           align-items: start; margin-top: 1rem; }
 #layout > #nanovna-screen { width: 30rem; position: sticky; top: 1rem; }
-#tools-column #quick { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; }
+#tools-column #quick:not([hidden]) { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; }
+/* The current band: outlined and inverted, so it doesn't rely on color alone. */
+#quick button { background: var(--panel); color: var(--trace); }
+#quick button[aria-pressed="true"] { background: var(--trace); color: var(--panel); outline: 2px solid var(--ink); outline-offset: 1px; }
 /* Each form as two columns, label then field. Spans that group pairs dissolve into the grid (not hidden
    ones: display would undo hidden); checkboxes, fieldsets and notes take a whole row. */
 #tools-column form { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.5rem 0.75rem;
