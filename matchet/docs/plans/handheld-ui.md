@@ -51,6 +51,23 @@ Step 3 of [firmware-and-flasher.md](firmware-and-flasher.md). The firmware is th
 5. **Cancel** at any step leaves the previous calibration as it was.
 6. Simulator paths: every step, each wrong-part case, cancel, and saving.
 
+## Tune Mode: acceptance criteria (user chose "both", 2026-12-14)
+
+For trimming an antenna: the preset's band sweeps over and over, each sweep updating the screen.
+
+1. **Opens** from a preset's detail screen (Tune), sweeping the preset's range with the NanoVNA's points.
+2. **The dip, big:** the lowest SWR of the sweep in a large bold font (Atkinson Hyperlegible Bold), and
+   the frequency it's at.
+3. **Which way to trim:** the dip below the band says the antenna is long (shorten it), above says it's
+   short (lengthen it), inside says it's in the band. The band is the preset's own edges, not the sweep's
+   margins.
+4. **A cursor:** the SWR at one frequency, moved a sweep point at a time with the jog (left/right),
+   starting at the band's middle. Press, or tapping Back, leaves.
+5. **Bad readings** (nothing attached, SWR off the scale, not a number) show "above 10" or "no reading",
+   never a wrong number; a sweep that doesn't finish leaves the last good one on the screen.
+6. **Restricted band:** one line of notice when the sweep touches one, never a refusal.
+7. Simulator paths: dip below, in and above the band; cursor at both ends; bad readings; the notice.
+
 ## Seams to test at (confirmed by the user 2026-12-14)
 
 1. **Screen model to pixels** (simulator): what's on screen for a given state; catches layout and text
