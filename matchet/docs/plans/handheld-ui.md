@@ -143,8 +143,8 @@ PORT 1 on its input; SWR at the sweep point nearest each band's middle, 160 m to
    no sweeps (ops->tune NULL) none of the three rows show: a function left NULL hides what needs it.
 2. **Setup:** the ratio (1:1, 4:1, 9:1, 49:1) and the resistor, each cycled by a press: the ideal 50 x ratio
    first, then common values near it (1:1: 47, 51; 4:1: 180, 220; 9:1: 430, 470; 49:1: 2200, 2400, 2700).
-   The screen says to take the antenna wire off and put the resistor on the output, and that the sweep
-   (1.8-54 MHz) touches 15.205(a) restricted bands: keep it brief. Focus starts on the ratio, not Start.
+   The screen says to take the antenna wire off and put the resistor on the output. No restricted-band
+   lines (user 2026-12-14: no antenna is on, so not needed). Focus starts on the ratio, not Start.
 3. **Nothing sweeps before Start** (the app's no_antenna gate, T5): the setup screen asks for no sweep.
 4. **Result, live:** every finished 1.8-54 MHz sweep (101 points) updates 10 bands (160 m to 6 m, no 60 m: as the app), each the
    point nearest its middle: green at SWR 2 or under (the app's MATCHED), red above, ">10", "--" with no
@@ -174,6 +174,30 @@ and then buttons for the other options"; chose one column of big buttons, and ti
    buttons tilting moves between Back and Start, and left past Back returns to Ratio. A tap on an option
    steps it forward. Start still needs its own press: nothing sweeps before.
 7. Simulator paths: Home (with and without sweeps), each button focused, the check menu, the list's Back row.
+
+## Cable check: acceptance criteria (user 2026-12-14: coax list only; distance to fault after)
+
+The app's check (cable.py, cable_report): with the far end open or shorted, a line fitted to the echo's
+phase gives the delay, so the length at a known velocity factor; where it starts gives open or short.
+
+1. **Opens from Home,** a fourth button "Cable check" (with sweeps only).
+2. **Setup, knob style** like the transformer's: the coax and the longest cable expected (25, 50, 100,
+   200 ft). The coax list with datasheet velocity factors (read 2026-12-14): RG-58 and RG-213 0.66 (solid
+   polyethylene, 1/sqrt(2.25)); RG-8X Belden 9258 0.82 (Belden's sheets; other brands' RG-8X can be near
+   0.78); LMR-240 0.84 and LMR-400 0.85 (Times Microwave sheets; some copies say 0.83 and 0.84). The screen
+   says to take the antenna off and leave the far end open or shorted; no restricted-band lines (as the
+   transformer's). Nothing sweeps before Start; Back on the result pauses sweeping.
+3. **The sweep, as the app's sweep_for:** 1 MHz up, 101 points, the step 0.8 x VF x c / (4 x longest), the
+   stop at most 200 MHz.
+4. **Result, live,** as the app's analyze: the length in feet (big) and meters; the far end open or short;
+   one-way loss (half the return loss) at 7, 14, 28 and 50 MHz; "No echo from the far end" when |S11| at
+   the first point is under 0.5 (no length); "Rough" when the phase is more than 0.2 rad RMS off a line;
+   "Couldn't measure: longer than <longest>?" when the phase turns the wrong way, with no far end shown
+   (the app still names one there, but the phase has wrapped, so it means nothing: noted 2026-12-14).
+5. Expected numbers come from the app's cable.py on the same synthetic sweeps (tested both builds).
+6. No flashing: only changed lines redraw; an update ends up as a full redraw (tested).
+7. Simulator paths: Home with four buttons, the setup with each coax and length, the result for open,
+   short, no echo, rough and too long.
 
 ## Next on the handheld (user 2026-12-14, in this order after the transformer test)
 
