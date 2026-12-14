@@ -134,6 +134,53 @@ For trimming an antenna: the preset's band sweeps over and over, each sweep upda
    that band, as Tune and Chart do, until the screen is left.
 8. Simulator paths: both sets waiting, part done, done with every verdict, each row and button focused.
 
+## Transformer test: acceptance criteria (user 2026-12-14: ratio, then the ideal or a common resistor)
+
+The app's test (balun.py, transformer_report): an unun or voltage balun with a resistor on its output,
+PORT 1 on its input; SWR at the sweep point nearest each band's middle, 160 m to 6 m.
+
+1. **Opens** from a third row at the top of the list, "Test transformer", under the two check rows. With
+   no sweeps (ops->tune NULL) none of the three rows show: a function left NULL hides what needs it.
+2. **Setup:** the ratio (1:1, 4:1, 9:1, 49:1) and the resistor, each cycled by a press: the ideal 50 x ratio
+   first, then common values near it (1:1: 47, 51; 4:1: 180, 220; 9:1: 430, 470; 49:1: 2200, 2400, 2700).
+   The screen says to take the antenna wire off and put the resistor on the output, and that the sweep
+   (1.8-54 MHz) touches 15.205(a) restricted bands: keep it brief. Focus starts on the ratio, not Start.
+3. **Nothing sweeps before Start** (the app's no_antenna gate, T5): the setup screen asks for no sweep.
+4. **Result, live:** every finished 1.8-54 MHz sweep (101 points) updates 10 bands (160 m to 6 m, no 60 m: as the app), each the
+   point nearest its middle: green at SWR 2 or under (the app's MATCHED), red above, ">10", "--" with no
+   reading. A summary: "SWR 2 or under: n of 10"; "Nothing on the output?" when every point is over 10.
+5. **Notes, as the app's report:** "A perfect one reads x.xx" when the resistor isn't ideal (1.005 or more);
+   at 1000 ohms or more, short leads (stray picofarads matter on 10 m).
+6. **Leaving stops the sweep:** Back on the result pauses sweeping (pause_sweep), so a wide sweep never
+   carries on after the antenna goes back on; every screen that sweeps resumes it when it starts.
+7. **No flashing:** only changed cells redraw; an update ends up as a full redraw (tested).
+8. Simulator paths: list row, setup with each ratio and resistor, result waiting, good, mixed, nothing.
+
+## Home screen and knob-style options (user 2026-12-14, after trying the transformer test)
+
+The tool rows at the top of the list are replaced (user: "group all bands into one button that has a menu,
+and then buttons for the other options"; chose one column of big buttons, and tilt changes a value).
+
+1. **Power on: Home,** titled "Matchet", one column of full-width buttons: Bands, Check all bands, Test
+   transformer (later tools join the column). Without sweeps (ops->tune NULL) only Bands. Focus on Bands.
+2. **The jog on Home** moves the highlight (left up, right down; stops at the ends); press or tap opens.
+3. **Bands** opens the preset list, now with a Back row above 160m (reached by tilting up); the selection
+   starts on the preset used last (160m at first). Back returns to Home on Bands. No tool rows in the list.
+4. **Check all bands** opens a menu: HF bands, VHF/UHF, Back. The check's Back returns to this menu on its
+   set; the menu's Back to Home on Check all bands.
+5. **Test transformer** opens the setup; its Back returns to Home on Test transformer.
+6. **Knob-style options (transformer setup):** tilting on Ratio or Resistor changes its value (both ways,
+   wrapping; a new ratio starts on its ideal resistor); press moves Ratio, then Resistor, then Start. On the
+   buttons tilting moves between Back and Start, and left past Back returns to Ratio. A tap on an option
+   steps it forward. Start still needs its own press: nothing sweeps before.
+7. Simulator paths: Home (with and without sweeps), each button focused, the check menu, the list's Back row.
+
+## Next on the handheld (user 2026-12-14, in this order after the transformer test)
+
+Cable check (length or velocity factor from a coax list, far end, loss); distance to fault (each distance
+computed alone, the 5 strongest echoes kept: no 401-point array); 2:1 bandwidth on Chart; choke and
+through loss (port 2: after the calibration wizard gains a thru step and measures on the device).
+
 ## Seams to test at (confirmed by the user 2026-12-14)
 
 1. **Screen model to pixels** (simulator): what's on screen for a given state; catches layout and text
