@@ -33,7 +33,11 @@ def tables_h() -> str:
 #include <stdint.h>
 
 typedef struct { uint32_t low, high; } band_t;                                  // Hz, edges included
-typedef struct { const char *name; const char *group; uint32_t start, stop; } preset_t;  // a preset's sweep, Hz
+typedef struct {
+  const char *name, *group;
+  uint32_t low, high;    // the band itself, Hz, edges included
+  uint32_t start, stop;  // its sweep: the band plus a margin
+} preset_t;
 
 extern const band_t restricted_bands[];
 extern const unsigned RESTRICTED_COUNT;
@@ -46,7 +50,7 @@ extern const unsigned PRESET_COUNT;
 
 def tables_c() -> str:
     bands = "\n".join(f"  {{{low}, {high}}}," for low, high in RESTRICTED_HZ)
-    rows = "\n".join(f"  {{{_c_string(p.name)}, {_c_string(p.group)}, {start}, {stop}}},"
+    rows = "\n".join(f"  {{{_c_string(p.name)}, {_c_string(p.group)}, {p.low_hz}, {p.high_hz}, {start}, {stop}}},"
                      for p in PRESETS for start, stop in [sweep_range(p)])
     return (NOTE.format(sources="presets.py and restricted.py") + f"""#include "tables.h"
 
@@ -56,7 +60,7 @@ const band_t restricted_bands[] = {{
 }};
 const unsigned RESTRICTED_COUNT = sizeof restricted_bands / sizeof restricted_bands[0];
 
-// Each preset's sweep: its band plus a margin (presets.py sweep_range).
+// Each preset: its band, then its sweep, the band plus a margin (presets.py sweep_range).
 const preset_t presets[] = {{
 {rows}
 }};
