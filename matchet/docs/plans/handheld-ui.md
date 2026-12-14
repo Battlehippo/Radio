@@ -11,6 +11,10 @@ Step 3 of [firmware-and-flasher.md](firmware-and-flasher.md). The firmware is th
 - The unit has an SD card slot. Calibrations (changed 2026-12-14, with the restricted-band rule gone)
   are **ranges in flash**, DipStick-style: HF all bands, VHF/UHF, LoRa 915, airband/marine, or one band,
   in the 5 flash slots; no SD card needed. The flasher's rule (never write the calibration area) holds.
+- Calibration ranges (user, 2026-12-14), one per slot: HF 1.7-56 MHz, VHF 78-232 MHz, UHF 410-482 MHz,
+  LoRa/33cm 874-956 MHz, and one band (the preset's own sweep). Split from the first idea (VHF/UHF
+  together, airband/marine on their own) so each range keeps its 101 points dense: 2m gets about 7.
+  ADS-B and 23cm use the one-band slot.
 - Presets and notices: `presets.py` and `restricted.py` (see firmware-and-flasher.md, Decisions).
 - Space comes from replacing NanoVNA-D's own interface: of a 94.6 KB build, ui.c is 16.6 KB, plot.c
   10.8 KB, measure.c 5.9 KB and vna_browser.c 1.7 KB (GCC 8 build, measured 2026-12-14).
