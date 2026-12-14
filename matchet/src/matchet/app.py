@@ -22,6 +22,7 @@ from matchet.device import USB_ID, DeviceError, NanoVNA, device_name, find_port,
 from matchet.measure import (band_for_target, measure_band, measure_bands, measure_cable, measure_choke, measure_loss,
                               measure_transformer, shown)
 from matchet.plots import fault_svg, smith_svg, swr_svg
+from matchet.presets import PRESETS
 from matchet.quiz import antenna_questions, cable_questions
 from matchet.restricted import restricted_notice
 from matchet.scan import MAX_POINTS
@@ -92,6 +93,9 @@ def _usb_id_pair(text: str) -> tuple:
     return (int(vendor, 16), int(product, 16)) + ((name,) if name else ())
 
 
+HF_TOP_HZ = 30_000_000  # the top of HF (3-30 MHz); 160 m, just below, is grouped with HF as hams do
+
+
 class Api:
     """What the page may call. pywebview exposes public methods and walks public attributes, so
     everything else here is private (a leading underscore)."""
@@ -116,6 +120,15 @@ class Api:
 
     def bands(self) -> list[str]:
         return list(BANDS)
+
+    def preset_groups(self) -> list[dict]:
+        """The quick selections: each group's preset names, in presets.py's order. Ham splits at 30 MHz,
+        the top of HF."""
+        groups: dict[str, list[str]] = {}
+        for p in PRESETS:
+            name = p.group if p.group != "Ham" else "Ham HF" if p.high_hz <= HF_TOP_HZ else "Ham VHF/UHF"
+            groups.setdefault(name, []).append(p.name)
+        return [{"group": g, "presets": names} for g, names in groups.items()]
 
     def nanovna(self) -> dict:
         """Is a NanoVNA plugged in? Reads only the computer's list of USB serial ports; never opens
