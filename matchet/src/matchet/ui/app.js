@@ -47,6 +47,7 @@ function ready() {
     calFor.options[0].textContent = "Not set";
     calFor.value = "";
     $("cal-band").value = "";
+    showQuickSelections();  // after the copies above: presets are for sweeping, not calibration lists
     $("sweep").disabled = false;  // only now can a sweep reach Python
     $("live").disabled = $("multi").checked;  // ticked before Python was ready: Live stays off
     pythonReady = true;
@@ -59,9 +60,46 @@ function ready() {
     $("detail").open = detailOpen = settings.detail === true;
     $("quiz-fold").open = quizOpen = settings.quiz_open === true;
     $("quiz-on").disabled = false;
+    $("nanovna-view").checked = settings.nanovna_view === true;
+    $("nanovna-view").disabled = false;
   });
   checkConnection();
   setInterval(checkConnection, CHECK_EVERY_MS);
+}
+
+// One fieldset of buttons per preset group; a preset the Band list lacks is added to it, so a result can
+// show the band it swept. Names go in as text, never markup.
+async function showQuickSelections() {
+  const groups = await window.pywebview.api.preset_groups();
+  const select = $("band");
+  const known = new Set([...select.options].map((option) => option.value));
+  $("quick").replaceChildren(...groups.map(({ group, presets }) => {
+    const set = document.createElement("fieldset");
+    const legend = document.createElement("legend");
+    legend.textContent = group;
+    set.append(legend, ...presets.map((name) => {
+      if (!known.has(name)) {
+        const option = document.createElement("option");
+        option.value = option.textContent = name;
+        select.append(option);
+      }
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = name;
+      button.addEventListener("click", () => quickSweep(name));
+      return button;
+    }));
+    return set;
+  }));
+}
+
+// A quick selection is the Sweep button on one band: the same checks, lock and status.
+function quickSweep(name) {
+  if ($("sweep").disabled || live) return;  // a sweep is already running
+  if ($("multi").checked) $("multi").click();  // back to one band
+  $("band").value = name;
+  $("target").value = "";
+  $("controls").requestSubmit();
 }
 
 let wasConnected = false;  // for noticing a disconnect: unplugged or switched off
@@ -153,7 +191,8 @@ const endFed = () => $("antenna-type").value === "efhw";
 const sweepOnce = () => ask(() => window.pywebview.api.sweep($("band").value, $("target").value, POINTS,
                                                              $("antenna-length").value, $("antenna-type").value,
                                                              endFed() ? $("main-band").value : "",
-                                                             $("calibrated-for").value));
+                                                             $("calibrated-for").value,
+                                                             $("nanovna-view").checked));
 $("antenna-type").addEventListener("change", () => { $("main-band-field").hidden = !endFed(); });
 
 function lock(locked) {
@@ -210,6 +249,8 @@ function running(on) {
 
 function show(answer) {
   $("error").textContent = answer.ok ? "" : answer.error;
+  $("notice").textContent = answer.ok && answer.notice ? answer.notice : "";  // text, never markup
+  showScreen(answer.ok && answer.screen ? answer.screen : null);  // an error leaves nothing half drawn
   if (answer.ok && answer.band) $("band").value = answer.band;  // the band actually swept
   showLines($("report"), answer.ok ? answer.report : "");  // Python says whether the band is calibrated
   showLines($("detail-text"), answer.ok ? answer.detail || "" : "");  // only a band sweep has detail
@@ -219,6 +260,49 @@ function show(answer) {
   // The SVG comes from matchet's own plot code, not from the NanoVNA or anything typed.
   $("swr").innerHTML = answer.ok ? answer.swr_svg || "" : "";  // a cable has no SWR plot
   $("smith").innerHTML = answer.ok ? answer.smith_svg || "" : "";  // a transformer has no Smith chart
+}
+
+// --- the NanoVNA view: the stock screen's look (NanoVNA-D 1.2.46 plot.c), drawn from stock_screen.py's model ---
+const SVG = "http://www.w3.org/2000/svg";
+const PLOT_X = 10;  // the plot area's left edge on the 320 x 240 screen (nanovna.h OFFSETX)
+let lastScreen = null;  // the last sweep's screen, kept so the switch can show it without sweeping
+
+function svg(name, attributes, text) {
+  const element = document.createElementNS(SVG, name);
+  for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+  if (text !== undefined) element.textContent = text;  // text, never markup
+  return element;
+}
+
+const color = (value) => /^#[0-9a-f]{6}$/.test(value) ? value : "#ffffff";  // only a plain color from Python
+
+function showScreen(screen) {
+  lastScreen = screen;
+  const figure = $("nanovna-screen");
+  figure.hidden = !(screen && $("nanovna-view").checked);
+  if (!screen) return $("nanovna-svg").replaceChildren();
+  const plot = svg("g", { transform: `translate(${PLOT_X} 0)` });
+  plot.append(svg("rect", { class: "stock-screen", x: -PLOT_X, y: 0, width: 320, height: 240 }));
+  for (let row = 0; row <= 8; row++) plot.append(svg("line", { class: "stock-grid", x1: 0, x2: 300, y1: row * 29, y2: row * 29 }));
+  for (const x of screen.grid_x) plot.append(svg("line", { class: "stock-grid", x1: x, x2: x, y1: 0, y2: 232 }));
+  plot.append(svg("circle", { class: "stock-grid", cx: 150, cy: 116, r: 116 }));  // the Smith chart's edge
+  plot.append(svg("circle", { class: "stock-grid", cx: 208, cy: 116, r: 58 }));   // R = 50 ohms
+  for (const trace of screen.traces) {
+    const line = svg("polyline", { class: "stock-trace", points: trace.points.map(([x, y]) => `${x},${y}`).join(" ") });
+    line.style.stroke = color(trace.color);  // the element's own style: the page's plot rules can't override it
+    plot.append(line);
+  }
+  screen.traces.forEach((trace, i) => {  // two per line across the top, as the NanoVNA lays them out
+    const label = svg("text", { class: "stock-text", x: (i % 2) * 150 + 2, y: 10 + Math.floor(i / 2) * 11 }, trace.label);
+    label.style.fill = color(trace.color);
+    plot.append(label);
+  });
+  const [mx, my] = screen.traces[0].points[screen.marker_index] || [0, 0];  // the marker, on trace 1 as the NanoVNA draws it
+  plot.append(svg("path", { class: "stock-marker", d: `M${mx},${my} l-4,-8 h8 z` }));
+  plot.append(svg("text", { x: 176, y: 32, class: "stock-text" }, screen.marker));
+  plot.append(svg("text", { x: 0, y: 239, class: "stock-text small" }, screen.start));
+  plot.append(svg("text", { x: 300, y: 239, class: "stock-text small end" }, screen.stop));
+  $("nanovna-svg").replaceChildren(plot);
 }
 
 // The report is plain text. Lines starting with two spaces explain (report.py's convention) and are
@@ -302,6 +386,32 @@ $("detail").addEventListener("toggle", async () => {
     if (!answer.ok) $("error").textContent = answer.error;
   } catch (error) {
     $("error").textContent = `Couldn't save whether More detail is open: ${error}`;
+  }
+});
+
+$("nanovna-view").addEventListener("change", async () => {
+  showScreen(lastScreen);  // shown or hidden at once; no new sweep
+  try {
+    const answer = await window.pywebview.api.set_nanovna_view($("nanovna-view").checked);
+    if (!answer.ok) $("error").textContent = answer.error;
+  } catch (error) {
+    $("error").textContent = `Couldn't save whether the NanoVNA screen is shown: ${error}`;
+  }
+});
+
+// Left / Right move the marker one point on the last sweep; Python redraws, nothing is swept.
+$("nanovna-screen").addEventListener("keydown", async (event) => {
+  const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+  if (!step || !lastScreen) return;
+  event.preventDefault();
+  const next = lastScreen.marker_index + step;
+  if (next < 0 || next > lastScreen.last_index) return;  // already at the end
+  try {
+    const answer = await window.pywebview.api.move_marker(next);
+    if (answer.ok) showScreen(answer.screen);
+    else $("error").textContent = answer.error;  // the screen stays as it was
+  } catch (error) {
+    $("error").textContent = `Couldn't reach matchet's Python side: ${error}`;
   }
 });
 

@@ -209,7 +209,7 @@ def test_the_page_can_only_reach_public_methods():
     public = {name for name in vars(Api(connect=None)) if not name.startswith("_")}
     assert public == set()
     assert {name for name in dir(Api) if not name.startswith("_")} == {"bands", "cable", "calibrate", "choke", "forget_ports", "loss", "move_marker", "nanovna", "preset_groups",
-                                                                         "serial_ports", "set_detail", "set_quiz", "set_quiz_open", "settings", "stop_bands", "sweep", "sweep_bands",
+                                                                         "serial_ports", "set_detail", "set_nanovna_view", "set_quiz", "set_quiz_open", "settings", "stop_bands", "sweep", "sweep_bands",
                                                                          "transformer", "use_port"}
 
 
@@ -733,15 +733,15 @@ def test_a_cable_answer_carries_its_questions():
 # can leave half of it. Anything odd falls back to the default (on), never an error.
 
 def test_check_yourself_starts_on(tmp_path):
-    assert Api(connect=None, settings_path=tmp_path / "settings.json").settings() == {"quiz": True, "detail": False, "quiz_open": False}
+    assert Api(connect=None, settings_path=tmp_path / "settings.json").settings() == {"quiz": True, "detail": False, "quiz_open": False, "nanovna_view": False}
 
 
 def test_turning_it_off_is_remembered_by_the_next_launch(tmp_path):
     path = tmp_path / "matchet" / "settings.json"  # the folder doesn't exist yet
     assert Api(connect=None, settings_path=path).set_quiz(False) == {"ok": True}
-    assert Api(connect=None, settings_path=path).settings() == {"quiz": False, "detail": False, "quiz_open": False}
+    assert Api(connect=None, settings_path=path).settings() == {"quiz": False, "detail": False, "quiz_open": False, "nanovna_view": False}
     assert Api(connect=None, settings_path=path).set_quiz(True) == {"ok": True}
-    assert Api(connect=None, settings_path=path).settings() == {"quiz": True, "detail": False, "quiz_open": False}
+    assert Api(connect=None, settings_path=path).settings() == {"quiz": True, "detail": False, "quiz_open": False, "nanovna_view": False}
 
 
 @pytest.mark.parametrize("on", ["false", 0, 1, None, [], {"quiz": False}])
@@ -750,7 +750,7 @@ def test_only_true_or_false_is_accepted(tmp_path, on):
     api = Api(connect=None, settings_path=path)
     answer = api.set_quiz(on)
     assert answer["ok"] is False and "on or off" in answer["error"]
-    assert api.settings() == {"quiz": True, "detail": False, "quiz_open": False}
+    assert api.settings() == {"quiz": True, "detail": False, "quiz_open": False, "nanovna_view": False}
     assert not path.exists()
 
 
@@ -761,7 +761,7 @@ def test_only_true_or_false_is_accepted(tmp_path, on):
 def test_a_broken_or_strange_file_means_on(tmp_path, content):
     path = tmp_path / "settings.json"
     path.write_bytes(content)
-    assert Api(connect=None, settings_path=path).settings() == {"quiz": True, "detail": False, "quiz_open": False}
+    assert Api(connect=None, settings_path=path).settings() == {"quiz": True, "detail": False, "quiz_open": False, "nanovna_view": False}
 
 
 # --- More detail: open or closed, remembered like the quiz box (display review 2026-11-19) ---------
@@ -795,7 +795,7 @@ def test_a_bad_antenna_length_is_explained_in_the_apps_words_and_never_connects(
 def test_more_detail_starts_closed_and_is_remembered(tmp_path):
     path = tmp_path / "settings.json"
     assert Api(connect=None, settings_path=path).set_detail(True) == {"ok": True}
-    assert Api(connect=None, settings_path=path).settings() == {"quiz": True, "detail": True, "quiz_open": False}
+    assert Api(connect=None, settings_path=path).settings() == {"quiz": True, "detail": True, "quiz_open": False, "nanovna_view": False}
     assert Api(connect=None, settings_path=path).set_detail(False) == {"ok": True}
     assert Api(connect=None, settings_path=path).settings()["detail"] is False
 
@@ -827,13 +827,13 @@ def test_another_page_cant_open_more_detail(tmp_path):
 def test_unknown_keys_are_ignored(tmp_path):
     path = tmp_path / "settings.json"
     path.write_text('{"quiz": false, "port": "/dev/evil"}')
-    assert Api(connect=None, settings_path=path).settings() == {"quiz": False, "detail": False, "quiz_open": False}
+    assert Api(connect=None, settings_path=path).settings() == {"quiz": False, "detail": False, "quiz_open": False, "nanovna_view": False}
 
 
 def test_a_settings_folder_that_cant_be_read_means_on(tmp_path):
     path = tmp_path / "settings.json"
     path.mkdir()  # a folder where the file should be
-    assert Api(connect=None, settings_path=path).settings() == {"quiz": True, "detail": False, "quiz_open": False}
+    assert Api(connect=None, settings_path=path).settings() == {"quiz": True, "detail": False, "quiz_open": False, "nanovna_view": False}
 
 
 def test_a_failed_save_says_so_and_still_applies_until_quit(tmp_path):
@@ -842,14 +842,14 @@ def test_a_failed_save_says_so_and_still_applies_until_quit(tmp_path):
     api = Api(connect=None, settings_path=blocker / "settings.json")
     answer = api.set_quiz(False)
     assert answer["ok"] is False and "Couldn't save" in answer["error"] and "until you quit" in answer["error"]
-    assert api.settings() == {"quiz": False, "detail": False, "quiz_open": False}
+    assert api.settings() == {"quiz": False, "detail": False, "quiz_open": False, "nanovna_view": False}
 
 
 def test_with_no_settings_file_nothing_is_saved_but_it_works():
     # The self-test and these tests use no file, so they never change the real one.
     api = Api(connect=None)
     assert api.set_quiz(False) == {"ok": True}
-    assert api.settings() == {"quiz": False, "detail": False, "quiz_open": False}
+    assert api.settings() == {"quiz": False, "detail": False, "quiz_open": False, "nanovna_view": False}
 
 
 def test_another_page_cant_change_the_setting(tmp_path):
@@ -917,7 +917,7 @@ def test_choosing_the_port_is_remembered_across_launches(tmp_path):
     assert again.serial_ports() == {"ports": [{"device": "/dev/cu.usbserial-1410", "id": "10C4:EA60",
                                                "label": "/dev/cu.usbserial-1410: CP2102 USB to UART"}],
                                     "remembered": ["1A86:7523"]}
-    assert again.settings() == {"quiz": True, "detail": False, "quiz_open": False}  # the page never sees the remembered ports
+    assert again.settings() == {"quiz": True, "detail": False, "quiz_open": False, "nanovna_view": False}  # the page never sees the remembered ports
 
 
 def test_a_sweep_connects_to_the_remembered_port(monkeypatch):
@@ -1344,7 +1344,7 @@ def test_check_yourself_starts_closed_and_is_remembered(tmp_path):
     assert Api(connect=None, settings_path=path).settings()["quiz_open"] is False
 
 
-@pytest.mark.parametrize("on", ["true", 1, None, [], {"quiz_open": True}])
+@pytest.mark.parametrize("on", ["true", 1, None, [], {"quiz_open": True, "nanovna_view": False}])
 def test_check_yourself_open_takes_only_true_or_false(tmp_path, on):
     path = tmp_path / "settings.json"
     api = Api(connect=None, settings_path=path)

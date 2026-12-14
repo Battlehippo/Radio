@@ -89,3 +89,8 @@ def test_the_smith_label_copes_with_an_open_and_noise(s11, label):
 def test_a_bad_marker_or_a_one_point_sweep_is_refused(sweep, marker):
     with pytest.raises(ValueError):
         stock_screen(sweep, marker)
+
+
+def test_the_screen_says_where_the_marker_is_for_the_arrow_keys():
+    screen = stock_screen(flat(7_000_000, 7_300_000), marker=4)
+    assert (screen["marker_index"], screen["last_index"]) == (4, 10)

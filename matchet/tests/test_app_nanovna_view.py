@@ -108,3 +108,37 @@ def test_preset_groups_for_the_quick_selections():
         {"group": "Personal radio", "presets": ["CB", "MURS", "GMRS/FRS"]},
         {"group": "Broadcast", "presets": ["FM broadcast"]},
     ]
+
+
+# The Show NanoVNA screen switch, remembered like More detail: off unless the file says exactly true.
+def test_the_nanovna_view_starts_off_and_is_remembered(tmp_path):
+    path = tmp_path / "settings.json"
+    assert Api(connect=None, settings_path=path).settings()["nanovna_view"] is False
+    assert Api(connect=None, settings_path=path).set_nanovna_view(True) == {"ok": True}
+    assert Api(connect=None, settings_path=path).settings()["nanovna_view"] is True
+    assert Api(connect=None, settings_path=path).set_nanovna_view(False) == {"ok": True}
+    assert Api(connect=None, settings_path=path).settings()["nanovna_view"] is False
+
+
+@pytest.mark.parametrize("on", ["true", 1, None, [], {"nanovna_view": True}])
+def test_the_nanovna_view_takes_only_true_or_false(tmp_path, on):
+    path = tmp_path / "settings.json"
+    api = Api(connect=None, settings_path=path)
+    answer = api.set_nanovna_view(on)
+    assert answer["ok"] is False and "on or off" in answer["error"]
+    assert api.settings()["nanovna_view"] is False and not path.exists()
+
+
+@pytest.mark.parametrize("content", [b'{"nanovna_view": "yes"}', b'{"nanovna_view": 1}', b'[true]'])
+def test_an_odd_nanovna_view_in_the_file_means_off(tmp_path, content):
+    path = tmp_path / "settings.json"
+    path.write_bytes(content)
+    assert Api(connect=None, settings_path=path).settings()["nanovna_view"] is False
+
+
+def test_another_page_cant_turn_the_nanovna_view_on(tmp_path):
+    path = tmp_path / "settings.json"
+    api = Api(connect=None, settings_path=path)
+    api._current_url = lambda: "http://127.0.0.1:8000/evil.html"
+    assert "Only Matchet's own page" in api.set_nanovna_view(True)["error"]
+    assert not path.exists()

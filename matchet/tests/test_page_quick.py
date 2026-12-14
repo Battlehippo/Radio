@@ -1,0 +1,100 @@
+"""The page's quick selections and NanoVNA view (docs/plans/app-layout.md, seam 2), in Chromium and
+WebKit with the fake Python from test_page.py.
+
+Playwright notes: a group of buttons is found by its role and name, as a screen reader announces it
+(get_by_role("group", name="Aircraft")), like a Robot Framework locator but checking the label too.
+"""
+
+from playwright.sync_api import Page, expect
+from test_page import app  # noqa: F401  (the fixture: the page with the fake Python, no console errors)
+
+
+def test_a_quick_selection_sweeps_its_preset(app: Page):  # noqa: F811
+    aircraft = app.get_by_role("group", name="Aircraft")
+    expect(aircraft.get_by_role("button")).to_have_text(["Airband", "ADS-B"])
+    aircraft.get_by_role("button", name="Airband").click()
+    expect(app.get_by_label("Band", exact=True).locator("option", has_text="Airband")).to_have_count(1)
+    app.wait_for_function("window.__calls.length === 1")  # the sweep is asked for after the click returns
+    assert app.evaluate("window.__calls[0]") == ["Airband", "", 101]
+
+
+NOTICE = "Restricted band 108-121.94 MHz (47 CFR 15.205(a)): keep the sweep brief."
+
+
+def test_the_restricted_band_notice_shows_and_clears(app: Page):  # noqa: F811
+    app.evaluate(f"window.__answer = {{...window.__answer, notice: {NOTICE!r}}}")
+    app.get_by_role("button", name="Airband").click()
+    expect(app.get_by_role("status", name="Notice")).to_have_text(NOTICE)
+    app.evaluate("window.__answer = {...window.__answer, notice: null}")
+    app.get_by_role("button", name="Sweep", exact=True).click()
+    expect(app.get_by_role("status", name="Notice")).to_have_text("")
+
+
+# A small screen, as stock_screen.py answers: grid, four traces, text. Values are made up.
+SCREEN = {"grid_x": [0, 150, 300],
+          "traces": [{"label": "S11 LOGMAG 10dB/ -20.00dB", "color": "#ffff00", "points": [[0, 29], [150, 87], [300, 29]]},
+                     {"label": "S21 LOGMAG 10dB/ 0.00dB", "color": "#00ffff", "points": [[0, 29], [150, 29], [300, 29]]},
+                     {"label": "S11 SMITH 61.11+j0Ω", "color": "#00ff00", "points": [[266, 116], [178, 116], [266, 116]]},
+                     {"label": "S21 PHASE 90°/ 90.00°", "color": "#ff00ff", "points": [[0, 87], [150, 87], [300, 87]]}],
+          "marker": "M1: 7.150 000 MHz", "start": "START 7.000 000 MHz", "stop": "STOP 7.300 000 MHz"}
+
+
+def with_screen(app, screen=SCREEN):
+    app.evaluate(f"window.__answer = {{...window.__answer, screen: {screen!r}}}")
+
+
+def test_the_nanovna_screen_shows_after_a_sweep_with_the_switch_on(app: Page):  # noqa: F811
+    switch = app.get_by_role("checkbox", name="Show NanoVNA screen")
+    expect(switch).not_to_be_checked()                                   # off unless saved on
+    switch.check()
+    app.wait_for_function("window.__viewSaved.length === 1")
+    assert app.evaluate("window.__viewSaved") == [True]                  # remembered
+    with_screen(app)
+    app.get_by_role("button", name="Sweep", exact=True).click()
+    view = app.get_by_role("figure", name="NanoVNA screen")
+    expect(view).to_be_visible()
+    expect(view).to_contain_text("S11 LOGMAG 10dB/ -20.00dB")
+    expect(view).to_contain_text("M1: 7.150 000 MHz")
+    expect(view).to_contain_text("START 7.000 000 MHz")
+    assert app.evaluate("window.__views") == [True]                      # this sweep asked for the view
+
+
+def test_turning_the_switch_off_hides_the_screen_without_sweeping(app: Page):  # noqa: F811
+    app.get_by_role("checkbox", name="Show NanoVNA screen").check()
+    with_screen(app)
+    app.get_by_role("button", name="Sweep", exact=True).click()
+    expect(app.get_by_role("figure", name="NanoVNA screen")).to_be_visible()
+    app.get_by_role("checkbox", name="Show NanoVNA screen").uncheck()
+    expect(app.get_by_role("figure", name="NanoVNA screen")).to_be_hidden()
+    assert app.evaluate("window.__calls.length") == 1                    # no second sweep
+
+
+def swept_with_screen(app, **changes):
+    app.get_by_role("checkbox", name="Show NanoVNA screen").check()
+    with_screen(app, {**SCREEN, "marker_index": 1, "last_index": 2, **changes})
+    app.get_by_role("button", name="Sweep", exact=True).click()
+    view = app.get_by_role("figure", name="NanoVNA screen")
+    expect(view).to_be_visible()
+    return view
+
+
+def test_the_arrow_keys_move_the_marker_one_point(app: Page):  # noqa: F811
+    view = swept_with_screen(app)
+    app.evaluate(f"window.__markerAnswer = {{ok: true, screen: {{...{SCREEN!r}, marker: 'M1: 7.300 000 MHz', "
+                 "marker_index: 2, last_index: 2}}")
+    view.focus()                                     # reachable by Tab: the figure takes focus
+    app.keyboard.press("ArrowRight")
+    expect(view).to_contain_text("M1: 7.300 000 MHz")
+    app.keyboard.press("ArrowRight")                 # already on the last point: nothing asked
+    app.keyboard.press("ArrowLeft")
+    app.wait_for_function("window.__markers.length === 2")
+    assert app.evaluate("window.__markers") == [2, 1]
+
+
+def test_a_marker_error_is_shown_and_the_screen_stays(app: Page):  # noqa: F811
+    view = swept_with_screen(app)
+    app.evaluate("window.__markerAnswer = {ok: false, error: 'Sweep with the NanoVNA view on first'}")
+    view.focus()
+    app.keyboard.press("ArrowLeft")
+    expect(app.get_by_role("alert")).to_have_text("Sweep with the NanoVNA view on first")
+    expect(view).to_contain_text("M1: 7.150 000 MHz")

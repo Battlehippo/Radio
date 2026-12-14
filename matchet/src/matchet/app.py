@@ -359,9 +359,9 @@ class Api:
         return self._one_at_a_time(measure)
 
     def settings(self) -> dict:
-        """The saved choices the page shows: {"quiz", "detail", "quiz_open"}, each True or False."""
+        """The saved choices the page shows: {"quiz", "detail", "quiz_open", "nanovna_view"}, each True or False."""
         return {"quiz": self._settings["quiz"], "detail": self._settings["detail"],
-                "quiz_open": self._settings["quiz_open"]}
+                "quiz_open": self._settings["quiz_open"], "nanovna_view": self._settings["nanovna_view"]}
 
     def set_quiz(self, on) -> dict:
         """Show the "Check yourself" questions or not; remembered for the next launch. Answers
@@ -373,6 +373,17 @@ class Api:
         with self._saving:
             self._settings["quiz"] = on
             return self._save_settings("the Check yourself setting")
+
+    def set_nanovna_view(self, on) -> dict:
+        """Show the NanoVNA view or not; remembered for the next launch. Answers {"ok": True} or
+        {"ok": False, error}."""
+        if refusal := self._left_page():
+            return refusal
+        if not isinstance(on, bool):
+            return {"ok": False, "error": f"The NanoVNA view must be on or off, got {shown(on)}"}
+        with self._saving:
+            self._settings["nanovna_view"] = on
+            return self._save_settings("whether the NanoVNA view is shown")
 
     def set_detail(self, on) -> dict:
         """Open a band report's More detail or not; remembered for the next launch. Answers
