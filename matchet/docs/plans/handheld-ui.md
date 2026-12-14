@@ -57,3 +57,48 @@ Step 3 of [firmware-and-flasher.md](firmware-and-flasher.md). The firmware is th
    and above the table; misses nothing the C function does.
 4. **Hardware check** (script over serial after install): app commands still answer, a calibration made
    on the unit applies; misses screen look.
+
+## Making room: replacing NanoVNA-D's interface (planned 2026-12-14)
+
+Matchet's screens need flash that NanoVNA-D's own interface uses today (3,728 bytes free in a 94,576-byte
+build). Found by reading the fork (main.c, ui.c, plot.c, nanovna.h, README), not yet measured per symbol:
+
+- **What goes:** `ui.c` (menus, lever modes, the SD file browser `vna_modules/vna_browser.c`), `plot.c` with
+  `measure.c` (traces, grid, markers, on-screen measurements, which it #includes), and the fonts only they use
+  (`fonts/*.c`). Matchet's `matchet/ui/` takes their place.
+- **What stays, moved out of `ui.c`:** the jog-button and touch drivers (ui.c lines ~240-720: btn_check,
+  touch_init, touch_position, touch calibration), credited to DiSlord, into `matchet/firmware/input.c`.
+- **What main.c calls and gets instead** (a shim, `matchet/firmware/shim.c`): ui_init, ui_process
+  (buttons and touch in, Matchet's ui_event), draw_all and request_to_redraw (Matchet redraws when its
+  state changes), plot_init, update_grid, plot_set_measure_mode, plot_get_measure_channels,
+  get_trace_typename, ui_message_box, ui_touch_cal_exec, ui_touch_draw_test, and ui_enter_dfu.
+- **USB commands:** every command the Matchet app sends (version, info, sweep, scan, frequencies, data, cal)
+  and `reset dfu` keep working. `capture` (an LCD screenshot) and `touch`/`release` (a press from the
+  computer) stay: they let a script see and drive Matchet's screens on the real unit. Commands that only
+  set up NanoVNA-D's screen (trace, marker, measure, refresh, color) answer that they aren't available.
+- **A build switch,** `MATCHET_UI=1`: CI builds both the stock interface and Matchet's, so the stock build
+  keeps its byte-for-byte check and the Matchet build reports its own bytes left.
+
+### Risk: getting back to DFU mode
+
+On the 2.8" H, DFU mode is reached from NanoVNA-D's menu (Config, DFU) or by opening the case to jumper
+BOOT0 (fork README; pressing the jog at power-on is the H4 only). Matchet's build removes that menu, so:
+`reset dfu` over USB must work in it (checked first, on the unit, after every install), and Matchet's
+screens get their own DFU entry before the build is installed for everyday use. The flasher backs up
+before every write, so a restore is always possible once in DFU mode.
+
+### Steps
+
+1. **Measure:** CI lists the largest symbols per file (arm-none-eabi-nm --size-sort), so the savings are
+   numbers, not estimates.
+2. **Build switch and shim:** `MATCHET_UI=1` links without ui.c, plot.c and their fonts; the shim draws
+   Matchet's preset list. CI shows bytes left. No hardware.
+3. **LCD backend, portrait, input:** gfx_fill on the LCD, rotated with ports on top; jog and touch into
+   ui_event, touch mapped to portrait. Needs the unit.
+4. **Install and check:** `reset dfu` first, then the app's commands (a script, foundation criterion 7),
+   then the screens by eye. Restore the backup if anything fails.
+
+### Open
+
+- **(user)** NanoVNA-D's SD card support (FatFs, file browser, screenshots to SD): removing it would save more
+  flash, but calibrations don't need it. Keep it for now, decide once step 1 has the numbers.
