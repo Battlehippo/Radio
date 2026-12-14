@@ -1,0 +1,30 @@
+{
+  "_about": "Sweeps checked against 47 CFR 15.205(a) (eCFR, current as of 2026-12-10). Restricted bands include their edges (user, 2026-12-14). A hit gets a notice, never a refusal. Shared by the app's Python check and the firmware's C check. 'refused' (the restricted band hit, in Hz) means a notice is shown.",
+  "cases": [
+    {"why": "below the first band", "start": 50000, "stop": 89999, "refused": null},
+    {"why": "touches the first band's lower edge", "start": 50000, "stop": 90000, "refused": [90000, 110000]},
+    {"why": "inside the first band", "start": 100000, "stop": 100000, "refused": [90000, 110000]},
+    {"why": "touches the first band's upper edge", "start": 110000, "stop": 200000, "refused": [90000, 110000]},
+    {"why": "between 0.110 and 0.495 MHz", "start": 110001, "stop": 494999, "refused": null},
+    {"why": "160 m", "start": 1800000, "stop": 2000000, "refused": null},
+    {"why": "straddles 2.1735-2.1905 MHz", "start": 2000000, "stop": 3000000, "refused": [2173500, 2190500]},
+    {"why": "80 m", "start": 3500000, "stop": 4000000, "refused": null},
+    {"why": "40 m", "start": 7000000, "stop": 7300000, "refused": null},
+    {"why": "inside a 0.5 kHz band", "start": 8414500, "stop": 8414500, "refused": [8414250, 8414750]},
+    {"why": "20 m", "start": 14000000, "stop": 14350000, "refused": null},
+    {"why": "1.8-54 MHz, the app's HF wide", "start": 1800000, "stop": 54000000, "refused": [2173500, 2190500]},
+    {"why": "6 m", "start": 50000000, "stop": 54000000, "refused": null},
+    {"why": "airband", "start": 118000000, "stop": 121000000, "refused": [108000000, 121940000]},
+    {"why": "between 121.94 and 123 MHz", "start": 121940001, "stop": 122999999, "refused": null},
+    {"why": "2 m", "start": 144000000, "stop": 148000000, "refused": null},
+    {"why": "marine channel 16, 156.8 MHz", "start": 156800000, "stop": 156800000, "refused": [156700000, 156900000]},
+    {"why": "70 cm", "start": 420000000, "stop": 450000000, "refused": null},
+    {"why": "70 cm with a half-band margin below", "start": 405000000, "stop": 450000000, "refused": [399900000, 410000000]},
+    {"why": "33 cm", "start": 902000000, "stop": 928000000, "refused": null},
+    {"why": "23 cm from its 1240 MHz edge", "start": 1240000000, "stop": 1299900000, "refused": [960000000, 1240000000]},
+    {"why": "23 cm, 1240.1-1299.9 MHz", "start": 1240100000, "stop": 1299900000, "refused": null},
+    {"why": "23 cm to its 1300 MHz edge", "start": 1240100000, "stop": 1300000000, "refused": [1300000000, 1427000000]},
+    {"why": "the NanoVNA-H's top, 2.69-2.7 GHz", "start": 2690000000, "stop": 2700000000, "refused": [2690000000, 2900000000]},
+    {"why": "between 2.5 and 2.69 GHz", "start": 2500000001, "stop": 2689999999, "refused": null}
+  ]
+}

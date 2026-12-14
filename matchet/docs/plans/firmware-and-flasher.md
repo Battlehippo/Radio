@@ -18,13 +18,14 @@ the NanoVNA plugged in, the app does what the small screen can't.
 - The firmware lives in its own folder under GPL-3.0 (it's derived from GPL code). The app stays MIT: the
   two are separate programs that talk over USB.
 - The USB serial commands Matchet uses today stay. New ones may be added for the app.
-- Presets: the ham bands from `bands.py` (47 CFR 97.301; 60 m as its five channels, 97.303(h)), plus
-  DipStick's CB, MURS, GMRS/FRS, LoRa 433/868/915 and marine. **No restricted bands** (47 CFR 15.205,
-  read on LII 2026-12-13): no airband, no ADS-B; marine skips 156.52475-156.52525 and 156.7-156.9 MHz and
-  stops at 162.0125 MHz. A sweep covers the band only (no DipStick-style half-band margin, which crosses
-  into restricted bands, for example 70 cm into 399.9-410 MHz).
-- Firmware and app refuse any sweep that touches a restricted band: presets, Tune Mode and typed ranges.
-  One table in Matchet feeds both (the firmware's is generated from it).
+- Presets (changed by the user 2026-12-14; supersedes the 2026-12-13 "no restricted bands" rule): any
+  frequency may be swept, in the firmware and the app. Presets are the ham bands (60 m as the
+  5330.5-5406.4 kHz band of 97.303(h)(3)), LoRa 915 (Meshtastic/MeshCore), airband, ADS-B, marine VHF,
+  NOAA weather, CB, MURS, GMRS/FRS and FM broadcast: `presets.py`, which the firmware's table is
+  generated from. A sweep touching a 47 CFR 15.205(a) restricted band gets a notice, never a refusal
+  (`restricted.py`, edges included). Off the ham bands the NanoVNA is an unlicensed transmitter
+  (Part 15); the user accepted that. Matchet's own automated hardware tests still never sweep into an
+  antenna outside the ham bands.
 
 ## Steps
 
