@@ -13,7 +13,6 @@ def test_a_quick_selection_sweeps_its_preset(app: Page):  # noqa: F811
     aircraft = app.get_by_role("group", name="Aircraft")
     expect(aircraft.get_by_role("button")).to_have_text(["Airband", "ADS-B"])
     aircraft.get_by_role("button", name="Airband").click()
-    expect(app.get_by_label("Band", exact=True).locator("option", has_text="Airband")).to_have_count(1)
     app.wait_for_function("window.__calls.length === 1")  # the sweep is asked for after the click returns
     assert app.evaluate("window.__calls[0]") == ["Airband", "", 101]
 
@@ -125,7 +124,8 @@ def test_narrow_they_stack_in_one_column(app: Page):  # noqa: F811
 
 def test_in_the_tools_column_each_label_sits_left_of_its_field(app: Page):  # noqa: F811
     app.set_viewport_size({"width": 1400, "height": 900})
-    for name in ["Band", "Target (MHz, optional)", "Antenna length (optional)", "Antenna type",
+    expect(app.get_by_role("group", name="Ham HF")).to_be_visible()  # measure once the buttons have arrived
+    for name in ["Target (MHz, optional)", "Antenna length (optional)", "Antenna type",
                  "NanoVNA calibrated for"]:
         field = app.get_by_label(name, exact=True).bounding_box()
         label = app.locator("label", has_text=name).first.bounding_box()

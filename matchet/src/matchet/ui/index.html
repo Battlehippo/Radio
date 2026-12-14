@@ -43,8 +43,8 @@
     <!-- Quick selections: one button per band or preset, in groups (app.py preset_groups); each sweeps it. -->
     <nav id="quick" aria-label="Quick selections"></nav>
     <form id="controls">
-      <span id="one-band"><label for="band">Band</label> <select id="band"></select>
-      <label for="target">Target (MHz, optional)</label> <input id="target" inputmode="decimal" placeholder="e.g. 7.074" autocomplete="off"></span>
+      <!-- The band is the pressed Quick selections button (app.js currentBand); a target alone picks its own. -->
+      <span id="one-band"><label for="target">Target (MHz, optional)</label> <input id="target" inputmode="decimal" placeholder="e.g. 7.074" autocomplete="off"></span>
       <!-- Several bands, one scan each, each inside its band (docs/plans/multiband-and-compare.md). -->
       <label><input id="multi" type="checkbox"> More than one band</label>
       <fieldset id="bands" hidden><legend>Bands</legend><span id="band-boxes"></span>
