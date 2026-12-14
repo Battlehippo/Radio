@@ -73,20 +73,21 @@ def test_a_failed_restore_doesnt_hide_the_scan_error():
 
 # --- what may be scanned (checked before anything is sent) ------------------------------------
 
-@pytest.mark.parametrize("start, stop", [(6_999_999, 7_300_000), (7_000_000, 14_350_000), (5_000_000, 6_000_000)])
-def test_antenna_scans_stay_inside_one_band(start, stop):
+@pytest.mark.parametrize("start, stop", [(7_300_000, 7_000_000), (0, 1_000_000), (-1, 10), (7_000_000, 7_000_000)])
+def test_a_backward_or_non_positive_range_is_refused(start, stop):
     nano = nano_with(b"")
-    with pytest.raises(ValueError, match="amateur band"):
+    with pytest.raises(ValueError, match="positive frequency upward"):
         scan(nano, start, stop, 11)
-    assert nano.link.written == []  # refused before touching the NanoVNA (T5)
+    assert nano.link.written == []  # refused before touching the NanoVNA
 
 
-def test_a_wide_scan_needs_no_antenna_said_out_loud():
+def test_any_range_may_be_scanned():
+    # Any frequency may be swept (user, 2026-12-14): 50 kHz-30 MHz crosses bands and restricted bands.
     wide = b"scan 50000 30000000 11 3"
     lines = [f"{f} 0.5 0".encode() for f in range(50_000, 30_000_001, 2_995_000)]
     nano = NanoVNA(FakeLink({b"sweep": SETTINGS, wide: wide + b"\r\n" + b"".join(l + b" \r\n" for l in lines) + b"ch> ",
                              RESTORE: RESTORED}))
-    assert len(scan(nano, 50_000, 30_000_000, 11, no_antenna=True)) == 11
+    assert len(scan(nano, 50_000, 30_000_000, 11)) == 11
 
 
 @pytest.mark.parametrize("points", [1, 0, 102, 1000])
@@ -165,9 +166,11 @@ def test_an_s21_scan_asks_for_frequency_and_s21_and_puts_the_sweep_back():
     assert throughs[0].s21 == 0.1 - 0.05j
 
 
-def test_an_s21_scan_stays_inside_one_band_unless_no_antenna():
-    with pytest.raises(ValueError):
-        scan_s21(s21_nano(GOOD_S21), 1_000_000, 30_000_000, 11)
+def test_an_s21_scan_refuses_a_backward_range():
+    nano = s21_nano(GOOD_S21)
+    with pytest.raises(ValueError, match="positive frequency upward"):
+        scan_s21(nano, 7_300_000, 7_000_000, 11)
+    assert nano.link.written == []
 
 
 @pytest.mark.parametrize("lines, words", [

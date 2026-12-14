@@ -89,8 +89,7 @@ def test_points_may_arrive_as_text_from_the_page():
     ("40m", "", 50.5, "Points"),
     (None, "", 101, "band"),
     ("", "", 101, "Choose a band, or type a target frequency"),
-    ("", "27.185", 101, "27.185 MHz isn't in an amateur band"),   # CB channel 19
-    ("", "5.3305", 101, "isn't in an amateur band"),              # 60 m: channels, left out
+    ("", "0", 101, "0 MHz"),                                      # not a frequency
     ("", "146.5.2", 101, "target"),
 ])
 def test_bad_requests_are_answered_never_raised_and_never_connect(band, target, points, words):
@@ -431,7 +430,7 @@ def test_changing_band_partway_is_refused():
     assert answer["ok"] is False and "40m" in answer["error"] and "Start with the open" in answer["error"]
 
 
-@pytest.mark.parametrize("band, step", [("60m", "open"), ("", "open"), (None, "open"), (7, "open"),
+@pytest.mark.parametrize("band, step", [("11m", "open"), ("", "open"), (None, "open"), (7, "open"),
                                         ("40m", "save"), ("40m", "thru"), ("40m", "done"), ("40m", "reset"),
                                         ("40m", ""), ("40m", None), ("40m", 1), ("40m", "open\rsave 0")])
 def test_bad_calibration_requests_are_answered_and_never_connect(band, step):

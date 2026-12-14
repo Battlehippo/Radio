@@ -11,7 +11,6 @@ read 2026-11-17).
 
 import re
 
-from matchet.bands import check_antenna_sweep
 from matchet.device import DeviceError, NanoVNA
 from matchet.s11 import Reading, reading
 from matchet.s21 import Through, through
@@ -25,15 +24,14 @@ _NUMBER = re.compile(r"-?[0-9]+(\.[0-9]+)?(e[-+]?[0-9]+)?")  # plain decimals as
 _HZ = re.compile(r"[0-9]+")
 
 
-def scan(nano: NanoVNA, start_hz: int, stop_hz: int, points: int, *, no_antenna: bool = False) -> list[Reading]:
-    """Sweep start..stop with `points` points. Antenna sweeps must stay inside one amateur band
-    (T5); a wider sweep needs no_antenna=True, meaning nothing that radiates is connected."""
-    return _scan(nano, start_hz, stop_hz, points, no_antenna, FREQUENCY_AND_S11, reading)
+def scan(nano: NanoVNA, start_hz: int, stop_hz: int, points: int) -> list[Reading]:
+    """Sweep start..stop with `points` points. Any frequency may be swept (user, 2026-12-14)."""
+    return _scan(nano, start_hz, stop_hz, points, FREQUENCY_AND_S11, reading)
 
 
-def scan_s21(nano: NanoVNA, start_hz: int, stop_hz: int, points: int, *, no_antenna: bool = False) -> list[Through]:
-    """Like scan, but what arrives at CH1. CH0 still sends, so the same one-band rule applies (T5)."""
-    return _scan(nano, start_hz, stop_hz, points, no_antenna, FREQUENCY_AND_S21, through)
+def scan_s21(nano: NanoVNA, start_hz: int, stop_hz: int, points: int) -> list[Through]:
+    """Like scan, but what arrives at CH1."""
+    return _scan(nano, start_hz, stop_hz, points, FREQUENCY_AND_S21, through)
 
 
 def calibration_status(nano: NanoVNA) -> set[str]:
@@ -51,9 +49,9 @@ def thru_calibrated(status: set[str]) -> bool:
     return {"Et", "cal'ed"} <= status
 
 
-def _scan(nano, start_hz, stop_hz, points, no_antenna, mask, convert):
-    if not no_antenna:
-        check_antenna_sweep(start_hz, stop_hz)
+def _scan(nano, start_hz, stop_hz, points, mask, convert):
+    if not 0 < start_hz < stop_hz:
+        raise ValueError(f"A sweep must run from a positive frequency upward; {start_hz} to {stop_hz} Hz doesn't")
     if not 2 <= points <= MAX_POINTS:
         raise ValueError(f"A scan needs 2 to {MAX_POINTS} points, got {points}")
     settings = _settings(nano)  # before anything changes: without these there's nothing to put back

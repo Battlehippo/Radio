@@ -1,4 +1,4 @@
-"""matchet BAND: sweep an antenna across one amateur band and explain what the NanoVNA measured.
+"""matchet BAND: sweep an antenna across a band, preset or frequency and explain what the NanoVNA measured.
 
 Exit codes: 0 measured (whatever the antenna's SWR), 2 the measurement couldn't be made (no
 NanoVNA, a device problem) or the command was used wrongly.
@@ -14,13 +14,14 @@ from pathlib import Path
 from serial.tools import list_ports
 
 from matchet.antenna import TYPES
-from matchet.bands import BANDS, WIDE
+from matchet.bands import BANDS, WIDE, band_range
 from matchet.device import DeviceError, NanoVNA, find_port
 from matchet.flasher import DfuError, FirmwareError, FlashError, Flasher, check_backup, check_firmware
 from matchet.balun import CONNECTIONS, RATIOS
-from matchet.measure import (SECONDS_PER_BAND, BandMeasurement, band_for_target, check_bands, measure_band,
+from matchet.measure import (PRESET_NAMES, SECONDS_PER_BAND, BandMeasurement, band_for_target, check_bands, measure_band,
                               measure_bands, measure_cable, measure_choke, measure_loss, measure_transformer)
 from matchet.plots import fault_svg
+from matchet.restricted import restricted_notice
 from matchet.scan import MAX_POINTS
 
 
@@ -44,11 +45,12 @@ def main(argv: list[str] | None = None, connect=connect, open_dfu=open_dfu) -> i
     if argv[:1] == ["balun"]:
         return _balun(argv[1:], connect)
     parser = argparse.ArgumentParser(
-        prog="matchet", description="Sweep an antenna across one amateur band and explain the NanoVNA's readings.",
+        prog="matchet", description="Sweep an antenna across a band, preset or frequency and explain the NanoVNA's readings.",
         epilog="To check a coax cable instead: matchet cable --help. A balun or unun: matchet balun --help")
     parser.add_argument("band", nargs="+",
-                        help=f"one or more of: {', '.join(BANDS)}; or hf for every HF band; or one frequency in MHz, "
-                             "e.g. 915, to sweep its band and trim for it")
+                        help=f"one or more bands or presets: {', '.join(PRESET_NAMES)}; or hf for every HF band; "
+                             "or one frequency in MHz, e.g. 915, to sweep its band or preset and trim for it "
+                             "(any other frequency: 3%% each side)")
     parser.add_argument("--target", metavar="MHZ", help="frequency to trim for, e.g. 7.074 (default: the band's middle)")
     parser.add_argument("--antenna-length", metavar="LENGTH",
                         help="the antenna's length, e.g. 66ft or 20.1 (meters), for the trim in inches "
@@ -70,10 +72,11 @@ def main(argv: list[str] | None = None, connect=connect, open_dfu=open_dfu) -> i
         if args.band != [args.band[0]] or args.band == ["hf"]:
             return _bands(args, connect)
         band, target = args.band[0], args.target
-        if band not in BANDS and re.fullmatch(r"[0-9.]+", band):  # a frequency: its band, trimmed for it
+        if re.fullmatch(r"[0-9.]+", band):  # a frequency: its band or preset, trimmed for it
             if target is not None:
                 raise ValueError(f"{band} is already the target; give a band with --target, or the frequency alone")
             band, target = band_for_target(band), band
+        _notice(band)
         measured = measure_band(band, target, args.points, connect, args.port, antenna_length=args.antenna_length,
                                 antenna_type=args.antenna, main_band=args.main_band, calibrated_for=args.calibrated)
         print(measured.report, end="")
@@ -84,12 +87,24 @@ def main(argv: list[str] | None = None, connect=connect, open_dfu=open_dfu) -> i
         return 2
 
 
+def _notice(band: str) -> None:
+    """The 47 CFR 15.205 notice, if this band's sweep touches a restricted band (never a refusal)."""
+    try:
+        notice = restricted_notice(*band_range(band))
+    except ValueError:
+        return  # not a band: measuring it says so
+    if notice:
+        print(notice, file=sys.stderr)
+
+
 def _bands(args, connect) -> int:
     """Several bands: the summary, each band's report, then every plot. Exit 2 if it stopped partway."""
     bands = check_bands(args.band)
     if args.target is not None:
         raise ValueError("--target is for one band; with several, each band's trim aims at its middle")
     print(f"Sweeping {len(bands)} bands, about {SECONDS_PER_BAND:g} s each.", file=sys.stderr)
+    for band in bands:
+        _notice(band)
     run = measure_bands(bands, args.points, connect, args.port, antenna_length=args.antenna_length,
                         antenna_type=args.antenna, main_band=args.main_band, calibrated_for=args.calibrated)
     print(run.summary)

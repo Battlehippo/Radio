@@ -107,14 +107,11 @@ def test_a_device_problem_is_one_line_and_exit_2(capsys):
 
 @pytest.mark.parametrize("argv, words", [
     (["41m"], "41m"),                              # not a band
-    (["60m"], "60m"),                              # channels, not a band
     (["40m", "--target", "14.074"], "target"),     # outside the band
     (["40m", "--target", "7.0.74"], "target"),     # not a number
     (["40m", "--target", "nan"], "target"),
     (["40m", "--points", "1"], "2 to 101"),
     (["40m", "--points", "500"], "2 to 101"),
-    (["100"], "100 MHz isn't in an amateur band"),  # FM broadcast
-    (["5.3305"], "isn't in an amateur band"),        # a 60 m channel: matchet doesn't sweep 60 m
     (["915", "--target", "920"], "915 is already the target"),
     (["915.1234567"], "915.1234567"),                 # finer than 1 Hz
 ])
@@ -212,3 +209,14 @@ def test_an_unknown_type_or_band_is_an_argparse_error(capsys, argv):
     with pytest.raises(SystemExit) as stop:
         main(argv, connect=lambda port: pytest.fail("connected"))
     assert stop.value.code == 2
+
+
+def test_a_sweep_touching_a_restricted_band_prints_a_notice_first(capsys):
+    code, out, err, opened = run(capsys, ["Airband"], error=DeviceError("No NanoVNA found. Is it plugged in?"))
+    assert "Restricted band 108-121.94 MHz (47 CFR 15.205(a)): keep the sweep brief." in err
+    assert opened == [None]  # still swept: a notice, not a refusal
+
+
+def test_no_notice_on_a_ham_band(capsys):
+    code, out, err, _ = run(capsys, ["2m"], error=DeviceError("No NanoVNA found. Is it plugged in?"))
+    assert "Restricted" not in err
