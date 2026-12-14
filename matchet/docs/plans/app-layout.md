@@ -27,12 +27,14 @@ Three columns; the third only when the NanoVNA view is on.
 Taken from the fork's source, not from memory:
 
 - **Screen:** black background, white text, grey grid (`nanovna.h` LCD_BG/FG/GRID_COLOR: 0,0,0 /
-  255,255,255 / 128,128,128); grid 10 divisions across, 8 down (`NGRIDY 8`), drawn at the screen's
-  4:3 shape (320 x 240; plot area 300 x 232 at x 10), scaled up to fit the column.
+  255,255,255 / 128,128,128); 8 rows (`NGRIDY 8`, 29 px each); vertical lines at round frequencies,
+  every 1, 2 or 5 x 10^n Hz, the largest step giving at least 4 divisions (`plot.c` update_grid); drawn
+  at the screen's 4:3 shape (320 x 240; plot area 300 x 232), scaled up to fit the column.
 - **Four traces, the stock defaults** (`main.c` default traces, `nanovna.h` trace colors):
-  1. S11 LOGMAG, yellow (255,255,0), 10 dB per division, reference at the top line.
-  2. S21 LOGMAG, cyan (0,255,255), 10 dB per division, reference at the top line.
-  3. S11 SMITH, green (0,255,0), drawn over the grid like the NanoVNA does.
+  1. S11 LOGMAG, yellow (255,255,0), 10 dB per division, 0 dB on the second line from the top
+     (refpos 7 of 8, counted from the bottom).
+  2. S21 LOGMAG, cyan (0,255,255), 10 dB per division, 0 dB on the same line.
+  3. S11 SMITH, green (0,255,0): the unit circle fills the plot height (radius 116 px), centered.
   4. S21 PHASE, magenta (255,0,255), 90 degrees per division, reference at the middle line.
 - **Text where the NanoVNA puts it:** each trace's name and value at the marker across the top
   (e.g. `CH0 LOGMAG 10dB/ -14.2dB`), the marker's frequency, and start / center / stop frequency
@@ -59,7 +61,7 @@ Taken from the fork's source, not from memory:
 9. Sweeping again is a button. No continuous sweeping in this step (each sweep transmits; a live mode
    would be its own decision).
 
-## Seams to test at (to confirm before tests are written)
+## Seams to test at (confirmed by the user, 2026-12-14)
 
 1. **The view model** (Python, pytest): sweep readings in, what to draw out: each trace's points in
    screen coordinates, scales, the text at the top and bottom, the marker readout. Expected values
