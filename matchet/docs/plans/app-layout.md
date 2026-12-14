@@ -72,7 +72,8 @@ Taken from the fork's source, not from memory:
 3. **The app API** (pytest, like `test_app_api.py`): a preset or frequency in, the sweep range and
    notice out, nothing sent to the NanoVNA for bad input.
 4. **A look check by eye**: a screenshot of the view next to a photo of the NanoVNA on the same sweep,
-   once, by the user.
+   once, by the user. Done 2026-12-14: the app's view on a 40 m sweep next to the NanoVNA "looks about
+   the same" (user).
 
 ## Open
 
