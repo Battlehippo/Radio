@@ -45,7 +45,7 @@ With the GitHub CLI, `gh attestation verify <file> -R jmringle/Radio` also prove
 ## Safety first
 
 - **Never connect a radio to the NanoVNA.** Its ports handle milliwatts; a transmitter's output can destroy it.
-- **The NanoVNA transmits a tiny signal while it sweeps.** Into an antenna, that's on the air. So antenna sweeps stay inside one amateur band (47 CFR 97.301). Cable and balun tests sweep far outside the bands, so Matchet refuses to run them until you confirm no antenna is connected.
+- **The NanoVNA transmits a tiny signal while it sweeps.** Into an antenna, that's on the air. Any range may be swept. The presets are the amateur bands plus common services (LoRa 915, airband, ADS-B, marine VHF, NOAA weather, CB, MURS, GMRS/FRS, FM broadcast). A sweep that touches a restricted band (47 CFR 15.205(a)) prints a notice to keep it brief; it isn't refused. Cable and balun tests sweep far outside the bands, so Matchet refuses to run them until you confirm no antenna is connected.
 - **Your NanoVNA's settings are put back** after every sweep. Matchet never saves to or erases the NanoVNA's memory. A calibration from the app lasts only until you switch the NanoVNA off.
 
 ## Using the app

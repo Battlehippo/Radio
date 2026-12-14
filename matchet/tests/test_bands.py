@@ -1,9 +1,9 @@
-"""Antenna sweeps stay inside one amateur band (README acceptance criteria, radio rules).
-Band edges: 47 CFR 97.301(a) and (b), Region 2."""
+"""Bands and presets the app sweeps. Any frequency may be swept (user, 2026-12-14).
+Ham band edges: 47 CFR 97.301(a) and (b), Region 2; presets: matchet.presets."""
 
 import pytest
 
-from matchet.bands import band_range, check_antenna_sweep
+from matchet.bands import band_containing, band_range
 
 
 @pytest.mark.parametrize("band, low, high", [
@@ -17,26 +17,26 @@ def test_band_edges(band, low, high):
     assert band_range(band) == (low, high)
 
 
-@pytest.mark.parametrize("band", ["60m", "11m", "", "40M"])
+@pytest.mark.parametrize("band", ["11m", "", "40M", "MHz", "-5 MHz", "0 MHz"])
 def test_unknown_bands(band):
-    # 60 m is five channels, not a band (97.303(h)); 11 m is CB, not amateur.
+    # 11 m is CB: its preset is "CB".
     with pytest.raises(ValueError, match="band"):
         band_range(band)
 
 
-@pytest.mark.parametrize("start, stop", [(7_000_000, 7_300_000), (7_000_000, 7_000_001), (146_000_000, 146_100_000)])
-def test_sweeps_inside_a_band_are_allowed(start, stop):
-    check_antenna_sweep(start, stop)  # no error
-
-
-@pytest.mark.parametrize("start, stop", [
-    (6_999_999, 7_300_000),    # 1 Hz below 40 m
-    (7_000_000, 7_300_001),    # 1 Hz above
-    (7_000_000, 14_350_000),   # starts and ends in bands, crosses everything between
-    (5_000_000, 6_000_000),    # no band at all
-    (7_300_000, 7_000_000),    # backwards
-    (7_100_000, 7_100_000),    # a single point isn't a sweep
+@pytest.mark.parametrize("name, low, high", [
+    ("60m", 5_330_500, 5_406_400), ("Airband", 108_000_000, 137_000_000), ("CB", 26_965_000, 27_405_000),
+    ("ADS-B", 1_057_300_000, 1_122_700_000),  # one frequency: swept 3% each side
+    ("300 MHz", 291_000_000, 309_000_000),     # a frequency in no preset: 3% each side
 ])
-def test_sweeps_that_leave_a_band_are_refused(start, stop):
-    with pytest.raises(ValueError, match="amateur band"):
-        check_antenna_sweep(start, stop)
+def test_presets_and_any_frequency_have_a_range(name, low, high):
+    assert band_range(name) == (low, high)
+
+
+@pytest.mark.parametrize("hz, band", [
+    (7_074_000, "40m"), (5_330_500, "60m"), (100_000_000, "FM broadcast"), (121_500_000, "Airband"),
+    (915_000_000, "33cm"),  # 33 cm and LoRa 915 share 902-928 MHz: the ham band comes first
+    (162_550_000, "NOAA weather"), (300_000_000, None),
+])
+def test_band_containing_knows_presets(hz, band):
+    assert band_containing(hz) == band

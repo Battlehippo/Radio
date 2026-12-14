@@ -13,6 +13,7 @@ from matchet.analysis import Summary, summarize
 from matchet import balun
 from matchet.antenna import check as check_antenna
 from matchet.bands import BANDS, WIDE, band_containing, band_range, covers
+from matchet.presets import PRESETS
 from matchet.device import DeviceError
 from matchet.cable import MAX_LENGTH_M, CableResult, analyze, sweep_for
 from matchet.fault import Reflections, reflections
@@ -53,10 +54,7 @@ def band_for_target(target: str | None) -> str:
     if target is None or not target.strip():
         raise ValueError("Choose a band, or type a target frequency")
     hz = _mhz(target.strip())
-    band = band_containing(hz)
-    if band is None:
-        raise ValueError(f"{target.strip()} MHz isn't in an amateur band matchet can sweep")
-    return band
+    return band_containing(hz) or f"{target.strip()} MHz"  # in no preset: swept 3% each side
 
 
 def check_band(band: str, target: str | None, points: int) -> tuple[int, int, int]:
@@ -108,6 +106,8 @@ def _antenna_inputs(antenna_length, antenna_type, main_band, names: dict[str, st
     return length_m, check_antenna(antenna_type, main_band, length_m, names)
 
 
+PRESET_NAMES = [p.name for p in PRESETS]
+
 HF = ("160m", "80m", "40m", "30m", "20m", "17m", "15m", "12m", "10m")  # `hf`: 60 m is channels, not a band
 SECONDS_PER_BAND = 1.5  # about, on the user's NanoVNA-H at 101 points
 
@@ -123,10 +123,10 @@ def check_bands(bands) -> list[str]:
         return list(HF)
     seen = set()
     for band in bands:
-        if band not in BANDS:
-            if _MHZ.fullmatch(band):
-                raise ValueError("Give bands or one frequency, not both")
-            raise ValueError(f"{shown(band)} isn't a band; choose from {', '.join(BANDS)}, or hf")
+        if _MHZ.fullmatch(band):
+            raise ValueError("Give bands or one frequency, not both")
+        if band not in BANDS and band not in PRESET_NAMES:
+            raise ValueError(f"{shown(band)} isn't a band or preset (such as 40m, 2m or Airband), or hf")
         if band in seen:
             raise ValueError(f"{band} is given twice")
         seen.add(band)
@@ -195,7 +195,7 @@ def measure_cable(no_antenna: bool, vf: str | None, length: str | None, max_leng
     start, stop, points = sweep_for(max_length_m=max_length, vf=vf)
     nano = connect(port)
     try:
-        readings = scan(nano, start, stop, points, no_antenna=True)
+        readings = scan(nano, start, stop, points)
     finally:
         nano.close()
     result = analyze(readings, vf=vf, length_m=length)
@@ -227,7 +227,7 @@ def measure_transformer(no_antenna: bool, ratio: str, resistor: str | None, conn
     ohms = _resistor(_given(resistor, names["resistor"]), ratio, names["resistor"])
     nano = connect(port)
     try:
-        readings = scan(nano, balun.START_HZ, balun.STOP_HZ, balun.POINTS, no_antenna=True)
+        readings = scan(nano, balun.START_HZ, balun.STOP_HZ, balun.POINTS)
     finally:
         nano.close()
     result = balun.analyze_transformer(readings, ratio, ohms)
@@ -279,7 +279,7 @@ def _two_port_sweep(no_antenna, connect, port, names, test: str, item: str) -> t
     nano = connect(port)
     try:
         thru = thru_calibrated(calibration_status(nano))
-        return scan_s21(nano, balun.START_HZ, balun.STOP_HZ, balun.POINTS, no_antenna=True), thru
+        return scan_s21(nano, balun.START_HZ, balun.STOP_HZ, balun.POINTS), thru
     finally:
         nano.close()
 
