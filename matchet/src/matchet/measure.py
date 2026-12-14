@@ -20,7 +20,7 @@ from matchet.fault import Reflections, reflections
 from matchet.plots import smith_svg, swr_svg
 from matchet.report import FOOT, bands_summary, cable_report, choke_report, loss_report, report_parts, transformer_report
 from matchet.s11 import Z0, Reading
-from matchet.scan import MAX_POINTS, calibration_status, scan, scan_s21, thru_calibrated
+from matchet.scan import MAX_POINTS, calibration_status, scan, scan_s21, scan_with_s21, thru_calibrated
 
 _MHZ = re.compile(r"[0-9]+(\.[0-9]{1,6})?")
 _LENGTH = re.compile(r'([0-9]*\.?[0-9]+) ?(ft|m|in|inch|inches|")?', re.IGNORECASE)  # ".6" is 0.6 m; 6" is 6 inches; 6FT too
@@ -47,6 +47,7 @@ class BandMeasurement:
     detail: str  # everything else (the app's More detail)
     swr_svg: str
     smith_svg: str
+    s21: list[complex] | None = None  # from the same sweep, when the NanoVNA view asked for it
 
 
 def band_for_target(target: str | None) -> str:
@@ -67,18 +68,24 @@ def check_band(band: str, target: str | None, points: int) -> tuple[int, int, in
 
 def measure_band(band: str, target: str | None, points: int, connect, port: str | None = None,
                  calibrated_for=None, antenna_length: str | None = None,
-                 names: dict[str, str] = COMMAND_NAMES, antenna_type=None, main_band=None) -> BandMeasurement:
+                 names: dict[str, str] = COMMAND_NAMES, antenna_type=None, main_band=None,
+                 with_s21: bool = False) -> BandMeasurement:
     """`calibrated_for`: what the NanoVNA is calibrated for, as the person said (a band, WIDE, or None:
     unknown); the NanoVNA can't report it (docs/plans/calibration-range.md).
     `antenna_length`: the antenna's length as typed (optional), for the trim in inches.
-    `antenna_type`, `main_band`: what kind of antenna it is (optional; see antenna.py)."""
+    `antenna_type`, `main_band`: what kind of antenna it is (optional; see antenna.py).
+    `with_s21`: S21 too, from the same sweep (the app's NanoVNA view)."""
     start, stop, target_hz = check_band(band, target, points)
     name = names["antenna_length"]
     length_m, antenna = _antenna_inputs(antenna_length, antenna_type, main_band, names)
     calibrated_for = check_calibrated(calibrated_for, names)
     nano = connect(port)
     try:
-        readings = scan(nano, start, stop, points)
+        if with_s21:
+            pairs = scan_with_s21(nano, start, stop, points)
+            readings, s21 = [r for r, _ in pairs], [s for _, s in pairs]
+        else:
+            readings, s21 = scan(nano, start, stop, points), None
     finally:
         nano.close()
     summary = summarize(readings, target_hz=target_hz)
@@ -86,7 +93,7 @@ def measure_band(band: str, target: str | None, points: int, connect, port: str 
                                 length_name=name, antenna=antenna, cal_for=calibrated_for,
                                 cal_name=names["calibrated"])
     return BandMeasurement(band, readings, target_hz, summary, tune + "\n" + detail, tune, detail,
-                           swr_svg(readings, band, target_hz=target_hz), smith_svg(readings))
+                           swr_svg(readings, band, target_hz=target_hz), smith_svg(readings), s21)
 
 
 def check_calibrated(value, names: dict[str, str] = COMMAND_NAMES) -> str | None:

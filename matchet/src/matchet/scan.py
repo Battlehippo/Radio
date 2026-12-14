@@ -6,9 +6,11 @@ So the settings are read before the scan and always put back after it.
 
 Reply lines are "frequency S11-real S11-imaginary " (mask 3: frequency and S11), or
 "frequency S21-real S21-imaginary " (mask 5: frequency and S21; hugen79/NanoVNA-H cmd_scan,
-read 2026-11-17).
+read 2026-11-17), or "frequency S11-real S11-imaginary S21-real S21-imaginary " (mask 7: both;
+NanoVNA-D 1.2.46 cmd_scan, read 2026-12-14).
 """
 
+import cmath
 import re
 
 from matchet.device import DeviceError, NanoVNA
@@ -18,6 +20,7 @@ from matchet.s21 import Through, through
 MAX_POINTS = 101  # this firmware's limit ("p:101" in `info`)
 FREQUENCY_AND_S11 = 3  # scan output mask: bit 0 frequency, bit 1 S11, bit 2 S21
 FREQUENCY_AND_S21 = 5
+FREQUENCY_S11_AND_S21 = 7
 # `cal` alone prints the names of the status bits that are set, in this order (cmd_cal's items[]).
 CAL_STATUS = ("load", "open", "short", "thru", "isoln", "Es", "Er", "Et", "cal'ed")
 _NUMBER = re.compile(r"-?[0-9]+(\.[0-9]+)?(e[-+]?[0-9]+)?")  # plain decimals as the NanoVNA prints them
@@ -32,6 +35,18 @@ def scan(nano: NanoVNA, start_hz: int, stop_hz: int, points: int) -> list[Readin
 def scan_s21(nano: NanoVNA, start_hz: int, stop_hz: int, points: int) -> list[Through]:
     """Like scan, but what arrives at CH1."""
     return _scan(nano, start_hz, stop_hz, points, FREQUENCY_AND_S21, through)
+
+
+def scan_with_s21(nano: NanoVNA, start_hz: int, stop_hz: int, points: int) -> list[tuple[Reading, complex]]:
+    """S11 and S21 from one sweep, for the NanoVNA view. S21 is only checked to be a number: without a
+    thru calibration it can read above 1, and the view draws it as the NanoVNA would."""
+    return _scan(nano, start_hz, stop_hz, points, FREQUENCY_S11_AND_S21, _with_s21)
+
+
+def _with_s21(hz: int, s11: complex, s21: complex) -> tuple[Reading, complex]:
+    if not cmath.isfinite(s21):
+        raise ValueError(f"S21 at {hz} Hz isn't a finite number: {s21}")
+    return reading(hz, s11), s21
 
 
 def calibration_status(nano: NanoVNA) -> set[str]:
@@ -57,7 +72,8 @@ def _scan(nano, start_hz, stop_hz, points, mask, convert):
     settings = _settings(nano)  # before anything changes: without these there's nothing to put back
     error = None
     try:
-        return _readings(nano.ask("scan", start_hz, stop_hz, points, mask), start_hz, stop_hz, points, convert)
+        fields = 5 if mask == FREQUENCY_S11_AND_S21 else 3
+        return _readings(nano.ask("scan", start_hz, stop_hz, points, mask), start_hz, stop_hz, points, convert, fields)
     except DeviceError as scan_error:
         error = scan_error
         raise
@@ -86,20 +102,21 @@ def _restore(nano: NanoVNA, settings: tuple[int, int, int], scan_error: DeviceEr
         raise DeviceError(by_hand) from None
 
 
-def _readings(lines: list[str], start_hz: int, stop_hz: int, points: int, convert) -> list:
+def _readings(lines: list[str], start_hz: int, stop_hz: int, points: int, convert, fields: int) -> list:
+    """fields: the numbers on each line, the frequency and one or two complex numbers."""
     if len(lines) != points:
         raise DeviceError(f"The NanoVNA sent {len(lines)} line{'' if len(lines) == 1 else 's'} for a {points}-point scan")
     readings, previous = [], start_hz - 1
     for number, line in enumerate(lines, 1):
         parts = line.split()
-        if (len(parts) != 3 or not _HZ.fullmatch(parts[0])
+        if (len(parts) != fields or not _HZ.fullmatch(parts[0])
                 or not all(_NUMBER.fullmatch(p) for p in parts[1:])):
-            raise DeviceError(f"Scan line {number} isn't 'frequency real imaginary': {line!r}")
-        hz, real, imaginary = int(parts[0]), float(parts[1]), float(parts[2])
+            raise DeviceError(f"Scan line {number} isn't 'frequency{' real imaginary' * (fields // 2)}': {line!r}")
+        hz, numbers = int(parts[0]), [float(p) for p in parts[1:]]
         if not (previous < hz <= stop_hz):
             raise DeviceError(f"Scan line {number}: {hz} Hz is out of order or outside {start_hz}-{stop_hz} Hz")
         try:
-            readings.append(convert(hz, complex(real, imaginary)))
+            readings.append(convert(hz, *(complex(numbers[i], numbers[i + 1]) for i in range(0, len(numbers), 2))))
         except ValueError as error:
             raise DeviceError(f"Scan line {number}: {error}") from None
         previous = hz
