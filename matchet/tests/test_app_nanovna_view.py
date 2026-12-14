@@ -1,0 +1,96 @@
+"""The app API for the NanoVNA view (docs/plans/app-layout.md, seam 3): one sweep feeds the result and
+the view; the marker moves without sweeping again; the restricted-band notice comes with the answer.
+Fake NanoVNAs only: nothing transmits."""
+
+import pytest
+from fakes import FakeLink
+from test_app_api import RESTORE, SETTINGS, antenna
+
+from matchet.app import Api
+from matchet.device import NanoVNA
+
+
+def both_reply(command, readings, s21=1.2):
+    """A mask-7 scan reply: frequency, S11, S21. S21 above 1, as an uncalibrated thru can read."""
+    body = b"".join(f"{r.hz} {r.s11.real:.9f} {r.s11.imag:.9f} {s21:.9f} 0.000000000 \r\n".encode()
+                    for r in readings)
+    return command + b"\r\n" + body + b"ch> "
+
+
+def view_40m():
+    command = b"scan 7000000 7300000 101 7"
+    link = FakeLink({b"sweep": SETTINGS, command: both_reply(command, antenna(7_153_000, 60_000)),
+                     RESTORE: RESTORE + b"\r\nch> "})
+    return link, NanoVNA(link)
+
+
+def test_with_the_view_on_one_sweep_feeds_the_report_and_the_screen():
+    link, nano = view_40m()
+    answer = Api(connect=lambda port: nano).sweep("40m", "", 101, nanovna_view=True)
+    assert answer["ok"] is True, answer
+    assert "best match SWR 1.00 at 7.153 MHz" in answer["report"]
+    assert [w for w in link.written if w.startswith(b"scan")] == [b"scan 7000000 7300000 101 7\r"]
+    assert answer["screen"]["marker"] == "M1: 7.150 000 MHz"                      # on the target, mid-band
+    assert answer["screen"]["traces"][1]["label"] == "S21 LOGMAG 10dB/ 1.58dB"    # 20 log 1.2: drawn, not refused
+
+
+def test_the_marker_moves_on_the_last_sweep_without_sweeping_again():
+    link, nano = view_40m()
+    api = Api(connect=lambda port: nano)
+    api.sweep("40m", "", 101, nanovna_view=True)
+    written = list(link.written)
+    answer = api.move_marker(51)
+    assert answer["ok"] is True and answer["screen"]["marker"] == "M1: 7.153 000 MHz"
+    assert link.written == written                                                 # nothing sent
+
+
+@pytest.mark.parametrize("index", [101, -1, "51", 51.0, True, None])
+def test_a_bad_marker_is_answered_never_raised(index):
+    link, nano = view_40m()
+    api = Api(connect=lambda port: nano)
+    api.sweep("40m", "", 101, nanovna_view=True)
+    answer = api.move_marker(index)
+    assert answer == {"ok": False, "error": "The marker must be a point from 0 to 100"}
+
+
+def test_the_marker_needs_a_sweep_with_the_view_on_first():
+    s11_only, both = b"scan 7000000 7300000 101 3", b"scan 7000000 7300000 101 7"
+    readings = antenna(7_153_000, 60_000)
+    link = FakeLink({b"sweep": SETTINGS, both: both_reply(both, readings), RESTORE: RESTORE + b"\r\nch> ",
+                     s11_only: s11_only + b"\r\n" + b"".join(
+                         f"{r.hz} {r.s11.real:.9f} {r.s11.imag:.9f} \r\n".encode() for r in readings) + b"ch> "})
+    api = Api(connect=lambda port: NanoVNA(link))
+    assert api.move_marker(0) == {"ok": False, "error": "Sweep with the NanoVNA view on first"}
+    assert api.sweep("40m", "", 101, nanovna_view=True)["ok"] is True
+    assert api.sweep("40m", "", 101)["ok"] is True          # view off: the old screen would be stale
+    assert api.move_marker(0) == {"ok": False, "error": "Sweep with the NanoVNA view on first"}
+
+
+def test_a_sweep_touching_a_restricted_band_answers_with_the_notice():
+    command = b"scan 108000000 137000000 11 3"
+    readings = antenna(122_000_000, 2_000_000, start=108_000_000, stop=137_000_000, points=11)
+    link = FakeLink({b"sweep": SETTINGS, RESTORE: RESTORE + b"\r\nch> ", command: command + b"\r\n" + b"".join(
+        f"{r.hz} {r.s11.real:.9f} {r.s11.imag:.9f} \r\n".encode() for r in readings) + b"ch> "})
+    answer = Api(connect=lambda port: NanoVNA(link)).sweep("Airband", "", 11)
+    assert answer["ok"] is True and answer["notice"].startswith("Restricted band 108-121.94 MHz (47 CFR 15.205(a))")
+
+
+def test_no_notice_on_a_ham_band():
+    assert Api(connect=lambda port: view_40m()[1]).sweep("40m", "", 101, nanovna_view=True)["notice"] is None
+
+
+def test_a_both_channels_line_missing_s21_is_refused_with_its_line_number():
+    command = b"scan 7000000 7300000 101 7"
+    lines = both_reply(command, antenna(7_153_000, 60_000)).split(b"\r\n")
+    lines[3] = b"7060000 0.1 0.2"                                     # the third reading: S11 only
+    link = FakeLink({b"sweep": SETTINGS, command: b"\r\n".join(lines), RESTORE: RESTORE + b"\r\nch> "})
+    answer = Api(connect=lambda port: NanoVNA(link)).sweep("40m", "", 101, nanovna_view=True)
+    assert answer["ok"] is False and "line 3" in answer["error"]
+
+
+def test_the_marker_is_refused_when_the_window_has_left_the_page():
+    api = Api(connect=lambda port: view_40m()[1])
+    api.sweep("40m", "", 101, nanovna_view=True)
+    api._current_url = lambda: "https://example.com/"
+    answer = api.move_marker(0)
+    assert answer["ok"] is False and "Only Matchet's own page" in answer["error"]

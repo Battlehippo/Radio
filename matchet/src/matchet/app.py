@@ -23,7 +23,9 @@ from matchet.measure import (band_for_target, measure_band, measure_bands, measu
                               measure_transformer, shown)
 from matchet.plots import fault_svg, smith_svg, swr_svg
 from matchet.quiz import antenna_questions, cable_questions
+from matchet.restricted import restricted_notice
 from matchet.scan import MAX_POINTS
+from matchet.stock_screen import stock_screen
 from matchet import settings as saved
 
 APP_NAME = "Matchet"  # the window title (the command stays lowercase: matchet)
@@ -107,6 +109,7 @@ class Api:
         self._cal_unfinished = False  # `cal reset` sent and `cal done` not yet: the NanoVNA's memory holds no calibration
         self._calibrated_band = None  # finished here (open, short, load): reports skip the reminder to calibrate
         self._calibrated_both = False  # and whether that calibration included isolation and thru
+        self._last_sweep = None  # (Hz, S11, S21) per point, from the last sweep with the NanoVNA view on
         self._settings_path = settings_path  # None: nothing saved (tests and the self-test)
         self._settings = saved.load(settings_path)
         self._saving = threading.Lock()  # not _busy: the setting can change during a sweep
@@ -167,10 +170,12 @@ class Api:
             return self._save_settings("forgetting the port choice")
 
     def sweep(self, band, target, points, antenna_length=None, antenna_type=None, main_band=None,
-              calibrated_for=None) -> dict:
+              calibrated_for=None, nanovna_view=False) -> dict:
         """Measure a band (or, with no band, the band the target is in); answers
-        {"ok": True, band, report, detail, swr_svg, smith_svg} or {"ok": False, error}. `report` is the
-        Tune section and `detail` the rest (the page folds it away)."""
+        {"ok": True, band, report, detail, swr_svg, smith_svg, quiz, notice} or {"ok": False, error}. `report` is the
+        Tune section and `detail` the rest (the page folds it away). With `nanovna_view` (exactly True),
+        the same sweep carries S21 too, and the answer adds `screen`: the NanoVNA view (stock_screen.py),
+        its marker on the target."""
         def measure():
             nonlocal band
             text = target if isinstance(target, str) else None
@@ -180,13 +185,35 @@ class Api:
                 raise ValueError("Choose a band")
             measured = measure_band(band, text, _points(points), self._connect, calibrated_for=calibrated_for,
                                     antenna_length=antenna_length, names=_FIELDS,
-                                    antenna_type=antenna_type, main_band=main_band)
+                                    antenna_type=antenna_type, main_band=main_band,
+                                    with_s21=nanovna_view is True)
             # The window's stylesheet colors the plots (its security policy blocks inline styles).
             return {"band": band, "report": measured.tune, "detail": measured.detail,
                     "swr_svg": swr_svg(measured.readings, band, standalone=False, target_hz=measured.target_hz),
                     "smith_svg": smith_svg(measured.readings, standalone=False),
-                    "quiz": _quiz(antenna_questions(measured.summary))}
+                    "quiz": _quiz(antenna_questions(measured.summary)),
+                    "notice": restricted_notice(*band_range(band)), **self._view(measured)}
         return self._one_at_a_time(measure)
+
+    def _view(self, measured) -> dict:
+        """The NanoVNA view's part of a sweep's answer, if it asked for S21."""
+        if measured.s21 is None:
+            self._last_sweep = None  # a sweep without S21: the last screen no longer matches
+            return {}
+        self._last_sweep = [(r.hz, r.s11, s21) for r, s21 in zip(measured.readings, measured.s21)]
+        marker = min(range(len(measured.readings)), key=lambda i: abs(measured.readings[i].hz - measured.target_hz))
+        return {"screen": stock_screen(self._last_sweep, marker)}
+
+    def move_marker(self, index) -> dict:
+        """The NanoVNA view with its marker on point `index` of the last sweep; nothing is sent."""
+        if refusal := self._left_page():
+            return refusal
+        if self._last_sweep is None:
+            return {"ok": False, "error": "Sweep with the NanoVNA view on first"}
+        try:
+            return {"ok": True, "screen": stock_screen(self._last_sweep, index)}
+        except ValueError as error:
+            return {"ok": False, "error": str(error)}
 
     def sweep_bands(self, bands, points, antenna_length=None, antenna_type=None, main_band=None,
                     calibrated_for=None) -> dict:
