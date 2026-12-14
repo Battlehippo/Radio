@@ -35,6 +35,10 @@
     <p id="port-remembered" hidden>Remembered USB ID: <span id="port-ids"></span>
       <button id="port-forget" type="button">Forget</button></p>
   </header>
+  <!-- Three columns (docs/plans/app-layout.md): the tools left, the result in the middle, the NanoVNA
+       screen right; one column on a narrow window (app.css). -->
+  <div id="layout">
+  <div id="tools-column">
   <section id="antenna-panel" role="tabpanel" aria-labelledby="tab-antenna">
     <!-- Quick selections: one button per band or preset, in groups (app.py preset_groups); each sweeps it. -->
     <nav id="quick" aria-label="Quick selections"></nav>
@@ -142,6 +146,8 @@
       calibration covers only the band (or HF wide range) you choose, and isn't saved in the NanoVNA. Tick Both
       ports to add two steps for CH1, the port that measures what gets through something.</p>
   </section>
+  </div>
+  <div id="result-column">
   <!-- On the Antenna and Cable tabs (Balun and Calibrate ask nothing). Python remembers the choice. -->
   <p id="quiz-option"><label><input id="quiz-on" type="checkbox" checked disabled> Show Check yourself questions</label></p>
   <p id="status" role="status" aria-label="Sweep status" aria-live="polite"></p>
@@ -149,11 +155,7 @@
   <!-- A sweep touching a 47 CFR 15.205(a) restricted band: a reminder, never a refusal (restricted.py). -->
   <p id="notice" role="status" aria-label="Notice"></p>
   <!-- The NanoVNA's stock screen for the last sweep (stock_screen.py); Python remembers the switch. -->
-  <label><input id="nanovna-view" type="checkbox" disabled> Show NanoVNA screen</label>
-  <!-- Focus it and use Left / Right to move the marker one point (no new sweep). -->
-  <figure id="nanovna-screen" aria-label="NanoVNA screen" tabindex="0" hidden>
-    <svg id="nanovna-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240"></svg>
-  </figure>
+  <p><label><input id="nanovna-view" type="checkbox" disabled> Show NanoVNA screen</label></p>
   <main>
     <div class="plots">
       <figure id="swr" aria-label="SWR across the band"></figure>
@@ -173,6 +175,12 @@
         <div id="quiz-questions"></div></details>
     </section>
   </main>
+  </div>
+  <!-- Focus it and use Left / Right to move the marker one point (no new sweep). -->
+  <figure id="nanovna-screen" aria-label="NanoVNA screen" tabindex="0" hidden>
+    <svg id="nanovna-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240"></svg>
+  </figure>
+  </div>
   <script src="app.js"></script>
 </body>
 </html>

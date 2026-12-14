@@ -98,3 +98,26 @@ def test_a_marker_error_is_shown_and_the_screen_stays(app: Page):  # noqa: F811
     app.keyboard.press("ArrowLeft")
     expect(app.get_by_role("alert")).to_have_text("Sweep with the NanoVNA view on first")
     expect(view).to_contain_text("M1: 7.150 000 MHz")
+
+
+# The three columns (docs/plans/app-layout.md): quick selections left, the result in the middle, the
+# NanoVNA screen right; one column on a narrow window.
+def boxes(app):
+    return [app.locator(css).bounding_box() for css in ("#quick", "#report", "#nanovna-screen")]
+
+
+def test_wide_the_quick_selections_result_and_screen_sit_side_by_side(app: Page):  # noqa: F811
+    app.set_viewport_size({"width": 1400, "height": 900})
+    swept_with_screen(app)
+    quick, report, screen = boxes(app)
+    assert quick["x"] + quick["width"] <= report["x"]                   # left of the result
+    assert report["x"] + report["width"] <= screen["x"]                 # the screen right of it
+    assert screen["y"] < report["y"] + report["height"]                 # alongside, not below
+
+
+def test_narrow_they_stack_in_one_column(app: Page):  # noqa: F811
+    app.set_viewport_size({"width": 700, "height": 900})
+    swept_with_screen(app)
+    quick, report, screen = boxes(app)
+    assert quick["y"] + quick["height"] <= report["y"]
+    assert report["x"] == quick["x"]
