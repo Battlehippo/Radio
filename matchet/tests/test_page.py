@@ -24,6 +24,10 @@ window.__antennas = [];
 window.__calFor = [];
 window.__bandsCalls = [];
 window.__stops = 0;
+window.__views = [];
+window.__viewSaved = [];
+window.__markers = [];
+window.__markerAnswer = null;
 window.__bandsAnswer = {ok: true, report: "2 bands: no tuner needed on 40m and 20m.\\n", detail: "40m\\nWhat the NanoVNA measured\\n",
                         swr_svg: '<svg xmlns="http://www.w3.org/2000/svg" class="test-swr"></svg><svg xmlns="http://www.w3.org/2000/svg" class="test-swr"></svg>',
                         smith_svg: "", quiz: []};
@@ -64,16 +68,20 @@ window.pywebview = {api: {}};
 setTimeout(() => {
   Object.assign(window.pywebview.api, {
     bands: async () => ["160m", "80m", "40m", "20m", "2m", "70cm"],
+    preset_groups: async () => [{group: "Ham HF", presets: ["40m", "20m"]}, {group: "Aircraft", presets: ["Airband", "ADS-B"]}],
     nanovna: async () => window.__nanovna,
     settings: async () => window.__settings,
     set_quiz: async (on) => { window.__saved.push(on); return window.__saveAnswer; },
+    set_nanovna_view: async (on) => { window.__viewSaved.push(on); return window.__saveAnswer; },
+    move_marker: async (index) => { window.__markers.push(index); return window.__markerAnswer; },
     set_detail: async (on) => { window.__detailSaved.push(on); return window.__saveAnswer; },
     set_quiz_open: async (on) => { window.__quizOpenSaved.push(on); return window.__saveAnswer; },
     serial_ports: async () => { window.__portCalls++; if (window.__portsFail) throw new Error("port list failed"); return window.__ports; },
     use_port: async (device) => { window.__used.push(device); return window.__portAnswer; },
     forget_ports: async () => { window.__forgot++; return window.__portAnswer; },
-    sweep: (band, target, points, length, kind, mainBand, calibratedFor) => {
+    sweep: (band, target, points, length, kind, mainBand, calibratedFor, nanovnaView) => {
       window.__calls.push([band, target, points]);
+      window.__views.push(nanovnaView);
       window.__calFor.push(calibratedFor);
       window.__lengths.push(length);
       window.__antennas.push([kind, mainBand]);
@@ -158,7 +166,7 @@ def test_sweep_waits_until_python_is_reachable(page: Page):
 def test_the_band_list_comes_from_python_and_starts_on_choose_a_band(app: Page):
     band = app.get_by_label("Band", exact=True)
     expect(band).to_have_value("")
-    expect(band.locator("option")).to_have_count(7)  # "Choose a band" + 6 from Python
+    expect(band.locator("option")).to_have_count(9)  # "Choose a band" + 6 bands + Airband, ADS-B (presets)
     expect(band.locator("option").first).to_have_text("Choose a band")
 
 

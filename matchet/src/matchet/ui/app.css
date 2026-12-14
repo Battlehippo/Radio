@@ -105,3 +105,16 @@ svg .under-2 { fill: var(--good); fill-opacity: 0.14; }
 svg .under-3 { fill: var(--tuner); fill-opacity: 0.12; }
 svg .three-to-one { stroke: var(--tuner); stroke-dasharray: 5 4; fill: none; }
 svg .note-3 { fill: var(--tuner); }
+
+/* The NanoVNA view: the stock screen's colors (nanovna.h: black, white text, grey grid). Its own class
+   names, so the plot rules above (svg .grid, svg .trace, svg text) don't reach it. */
+#nanovna-screen { margin: 0.5rem 0; max-width: 40rem; }
+#nanovna-svg { width: 100%; height: auto; display: block; }
+#nanovna-svg .stock-screen { fill: #000000; }
+#nanovna-svg .stock-grid { stroke: #808080; stroke-width: 0.5; fill: none; }
+#nanovna-svg .stock-trace { fill: none; stroke-width: 1; }
+#nanovna-svg .stock-text { font: 10px ui-monospace, Menlo, Consolas, monospace; fill: #ffffff; }
+#nanovna-svg .stock-text.small { font-size: 8px; }
+#nanovna-svg .end { text-anchor: end; }
+#nanovna-svg .stock-marker { fill: #ffffff; }
+#nanovna-screen:focus-visible { outline: 2px solid #ffff00; }

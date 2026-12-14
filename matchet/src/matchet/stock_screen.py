@@ -34,7 +34,7 @@ def stock_screen(sweep: list[tuple[int, complex, complex]], marker: int) -> dict
                  "color": "#00ff00", "points": [_smith(s) for s in s11]},
                 {"label": f"S21 PHASE 90°/ {phase21[marker]:.2f}°", "color": "#ff00ff",
                  "points": _rectangular(xs, phase21, 90, 4)}],
-            "marker": f"M1: {_frequency(sweep[marker][0])}",
+            "marker": f"M1: {_frequency(sweep[marker][0])}", "marker_index": marker, "last_index": len(sweep) - 1,
             "start": f"START {_frequency(start)}", "stop": f"STOP {_frequency(stop)}"}
 
 
