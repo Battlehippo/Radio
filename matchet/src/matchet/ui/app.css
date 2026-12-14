@@ -108,7 +108,7 @@ svg .note-3 { fill: var(--tuner); }
 
 /* The NanoVNA view: the stock screen's colors (nanovna.h: black, white text, grey grid). Its own class
    names, so the plot rules above (svg .grid, svg .trace, svg text) don't reach it. */
-#nanovna-screen { margin: 0.5rem 0; max-width: 40rem; }
+#nanovna-screen { margin: 0; }
 #nanovna-svg { width: 100%; height: auto; display: block; }
 #nanovna-svg .stock-screen { fill: #000000; }
 #nanovna-svg .stock-grid { stroke: #808080; stroke-width: 0.5; fill: none; }
@@ -118,3 +118,14 @@ svg .note-3 { fill: var(--tuner); }
 #nanovna-svg .end { text-anchor: end; }
 #nanovna-svg .stock-marker { fill: #ffffff; }
 #nanovna-screen:focus-visible { outline: 2px solid #ffff00; }
+
+/* Three columns: tools, result, and the NanoVNA screen (its column is empty while it's hidden). */
+#layout { display: grid; grid-template-columns: minmax(18rem, 24rem) minmax(0, 1fr) auto; gap: 1.5rem;
+          align-items: start; margin-top: 1rem; }
+#layout > #nanovna-screen { width: 30rem; position: sticky; top: 1rem; }
+#tools-column form, #tools-column #quick { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; }
+#result-column > :first-child { margin-top: 0; }
+@media (max-width: 1100px) {
+  #layout { grid-template-columns: minmax(0, 1fr); }
+  #layout > #nanovna-screen { width: auto; max-width: 40rem; position: static; }
+}
