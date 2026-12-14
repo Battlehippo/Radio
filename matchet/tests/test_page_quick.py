@@ -121,3 +121,14 @@ def test_narrow_they_stack_in_one_column(app: Page):  # noqa: F811
     quick, report, screen = boxes(app)
     assert quick["y"] + quick["height"] <= report["y"]
     assert report["x"] == quick["x"]
+
+
+def test_in_the_tools_column_each_label_sits_left_of_its_field(app: Page):  # noqa: F811
+    app.set_viewport_size({"width": 1400, "height": 900})
+    for name in ["Band", "Target (MHz, optional)", "Antenna length (optional)", "Antenna type",
+                 "NanoVNA calibrated for"]:
+        field = app.get_by_label(name, exact=True).bounding_box()
+        label = app.locator("label", has_text=name).first.bounding_box()
+        assert label["x"] + label["width"] <= field["x"], name                     # left of it
+        middle = lambda box: box["y"] + box["height"] / 2                          # noqa: E731
+        assert abs(middle(label) - middle(field)) < 6, name                         # on its row

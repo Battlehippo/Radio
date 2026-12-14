@@ -123,7 +123,15 @@ svg .note-3 { fill: var(--tuner); }
 #layout { display: grid; grid-template-columns: minmax(18rem, 24rem) minmax(0, 1fr) auto; gap: 1.5rem;
           align-items: start; margin-top: 1rem; }
 #layout > #nanovna-screen { width: 30rem; position: sticky; top: 1rem; }
-#tools-column form, #tools-column #quick { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; }
+#tools-column #quick { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; }
+/* Each form as two columns, label then field. Spans that group pairs dissolve into the grid (not hidden
+   ones: display would undo hidden); checkboxes, fieldsets and notes take a whole row. */
+#tools-column form { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.5rem 0.75rem;
+                     align-items: center; }
+#tools-column form > span:not([hidden]):not([role]) { display: contents; }
+#tools-column form label:has(input[type="checkbox"]), #tools-column form > fieldset,
+#tools-column form > span[role], #tools-column form > p { grid-column: 1 / -1; }
+#tools-column form > button { justify-self: start; }
 #result-column > :first-child { margin-top: 0; }
 @media (max-width: 1100px) {
   #layout { grid-template-columns: minmax(0, 1fr); }
