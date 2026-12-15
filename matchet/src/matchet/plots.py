@@ -33,6 +33,7 @@ STYLE = """
   .grid { stroke: #e3e3e3; }
   .two-to-one, .swr-2 { stroke: #2e7d32; stroke-dasharray: 5 4; fill: none; }
   .swr, .trace { fill: none; stroke: #1f4fa3; stroke-width: 2; }
+  .swr-antenna { fill: none; stroke: #1f4fa3; stroke-width: 2; stroke-dasharray: 6 4; }
   .best, .echo { fill: #c62828; }
   .edge, .r-50, .axis { fill: none; stroke: #999; }
   .note { fill: #2e7d32; }
@@ -47,11 +48,12 @@ STYLE = """
 
 
 def swr_svg(readings: list[Reading], band: str, standalone: bool = True, target_hz: int | None = None,
-            ham_bands: bool = False) -> str:
+            ham_bands: bool = False, antenna_end: list[Reading] | None = None) -> str:
     """`target_hz`: the frequency the person wants (already checked to be in the band), marked with a line.
     `ham_bands`: a sweep across several bands (`band` names what was measured), with the bands shaded.
     Otherwise it's one band's antenna, shaded where SWR is 3 or under (most built-in tuners) and 2 or
-    under (no tuner), with a 3:1 line beside the 2:1 one."""
+    under (no tuner), with a 3:1 line beside the 2:1 one.
+    `antenna_end`: the same sweep with the coax taken out (feedline.py), drawn dashed with a key."""
     _need_two(readings)
     start, stop = readings[0].hz, readings[-1].hz
 
@@ -91,6 +93,10 @@ def swr_svg(readings: list[Reading], band: str, standalone: bool = True, target_
         side, anchor = (tx + 4, "start") if tx < (LEFT + RIGHT) / 2 else (tx - 4, "end")
         parts.append(f'<text class="target-label" x="{side:.2f}" y="{TOP + 14}" text-anchor="{anchor}">'
                      f'target {target_hz / 1e6:.3f}</text>')
+    if antenna_end:
+        parts.append(_polyline("swr-antenna", [(x(r.hz), _swr_y(r.swr)) for r in antenna_end]))
+        parts.append(f'<text class="key" x="{RIGHT}" y="{TOP - 10}" text-anchor="end">solid: radio end, '
+                     'dashed: at the antenna</text>')
     parts.append(_polyline("swr", pts))
     bx, by = pts[best]
     parts.append(f'<circle class="best" cx="{bx:.2f}" cy="{by:.2f}" r="4"/>')

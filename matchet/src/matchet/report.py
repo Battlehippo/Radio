@@ -1,5 +1,7 @@
 """A band report in plain words: every number comes with what it means."""
 
+import math
+
 from matchet.analysis import TWO_TO_ONE, Summary, shown
 from matchet.antenna import QUARTER_WAVE_FEET_MHZ, Antenna, resonances
 from matchet.bands import BANDS, HF_WIDE, WIDE, covers
@@ -7,6 +9,7 @@ from matchet.balun import (DEEPEST_DB, GOOD_OHMS, MATCHED, PLENTY_OHMS, POINTS, 
                             WEAK_OHMS, ChokeResult, LossResult, TransformerResult)
 from matchet.cable import CableResult
 from matchet.fault import Reflections
+from matchet.feedline import Feedline, line_loss_db, loss_at
 from matchet.s11 import Reading
 
 NO_TRIM_PERCENT = 0.5  # closer than this to the target: leave it alone
@@ -624,3 +627,27 @@ def _transformer_rating(swr: float) -> str:
     if swr <= MATCHED:
         return "good"
     return "high"
+
+
+def through_coax(line: Feedline, radio: list[Reading], antenna: list[Reading], beyond: int, target_hz: int) -> list[str]:
+    """The Tune section's lines for "See through the coax" (docs/plans/desktop-tools.md, part A): SWR at
+    the antenna beside the radio end's, and the coax's loss there, matched and with this mismatch."""
+    lines = [f"Through the coax (your cable check: {line.length_m / FOOT:.1f} ft, VF {line.vf:.2f}):"]
+    if beyond:
+        lines.append(f"  {beyond} of {len(radio)} points came back as more than everything sent once the coax was "
+                     "taken out: the coax figures don't fit this sweep there. Left out; re-check the coax.")
+    if not antenna:
+        return lines
+    at = min(antenna, key=lambda r: abs(r.hz - target_hz))
+    here = min(radio, key=lambda r: abs(r.hz - at.hz))
+    matched = loss_at(line, at.hz)
+    total = line_loss_db(matched, at.swr)
+    lines.append(f"At {_mhz(at.hz)} MHz: SWR {_swr(at.swr)} at the antenna; the radio end reads {_swr(here.swr)}.")
+    if math.isinf(total):
+        lines.append("  Everything comes back from the antenna: no power reaches it.")
+    else:
+        lines.append(f"Coax loss there: {matched:.1f} dB matched, {total:.1f} dB with this SWR: "
+                     f"{100 * 10 ** (-total / 10):.0f}% of the power reaches the antenna.")
+    lines.append("  The coax's loss hides part of the mismatch: what comes back is weakened twice, so the radio "
+                 "end always reads lower than the antenna.")
+    return lines

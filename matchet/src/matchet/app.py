@@ -26,6 +26,9 @@ from matchet.presets import PRESETS
 from matchet.quiz import antenna_questions, cable_questions
 from matchet.restricted import restricted_notice
 from matchet.scan import MAX_POINTS
+from matchet.feedline import at_antenna, feedline_from
+from matchet.match import match_lines
+from matchet.report import through_coax as through_coax_lines
 from matchet.stock_screen import stock_screen
 from matchet import settings as saved
 
@@ -114,6 +117,7 @@ class Api:
         self._calibrated_band = None  # finished here (open, short, load): reports skip the reminder to calibrate
         self._calibrated_both = False  # and whether that calibration included isolation and thru
         self._last_sweep = None  # (Hz, S11, S21) per point, from the last sweep with the NanoVNA view on
+        self._coax = None  # the last cable check's CableResult, for See through the coax (memory only)
         self._settings_path = settings_path  # None: nothing saved (tests and the self-test)
         self._settings = saved.load(settings_path)
         self._saving = threading.Lock()  # not _busy: the setting can change during a sweep
@@ -183,14 +187,22 @@ class Api:
             return self._save_settings("forgetting the port choice")
 
     def sweep(self, band, target, points, antenna_length=None, antenna_type=None, main_band=None,
-              calibrated_for=None, nanovna_view=False) -> dict:
+              calibrated_for=None, nanovna_view=False, through_coax=False) -> dict:
         """Measure a band (or, with no band, the band the target is in); answers
         {"ok": True, band, report, detail, swr_svg, smith_svg, quiz, notice} or {"ok": False, error}. `report` is the
         Tune section and `detail` the rest (the page folds it away). With `nanovna_view` (exactly True),
         the same sweep carries S21 too, and the answer adds `screen`: the NanoVNA view (stock_screen.py),
-        its marker on the target."""
+        its marker on the target. With `through_coax` (exactly True), the last cable check's coax is taken out
+        too (feedline.py): the Tune section and the SWR plot add the antenna's end. `detail` ends with the
+        matching network (match.py), worked at the antenna's end when the coax is taken out."""
         def measure():
             nonlocal band
+            line = None
+            if through_coax is True:
+                if self._coax is None:
+                    raise ValueError("See through the coax needs a cable check first: check the coax (far end open) "
+                                     "on the Cable tool")
+                line = feedline_from(self._coax)  # its error says why this check can't be used
             text = target if isinstance(target, str) else None
             if not band:  # "Choose a band" left as it is: the target decides
                 band = band_for_target(text)
@@ -200,9 +212,18 @@ class Api:
                                     antenna_length=antenna_length, names=_FIELDS,
                                     antenna_type=antenna_type, main_band=main_band,
                                     with_s21=nanovna_view is True)
+            report, antenna = measured.tune, None
+            if line is not None:
+                antenna, beyond = at_antenna(line, measured.readings)
+                report += "\n" + "\n".join(through_coax_lines(line, measured.readings, antenna, beyond,
+                                                                measured.target_hz)) + "\n"
+            # The matching network: at the feedpoint when the coax is taken out (and some points survived)
+            network = match_lines(antenna or measured.readings, measured.target_hz, at_antenna=bool(antenna))
+            detail = measured.detail + "\n" + "\n".join(network) + "\n"
             # The window's stylesheet colors the plots (its security policy blocks inline styles).
-            return {"band": band, "report": measured.tune, "detail": measured.detail,
-                    "swr_svg": swr_svg(measured.readings, band, standalone=False, target_hz=measured.target_hz),
+            return {"band": band, "report": report, "detail": detail,
+                    "swr_svg": swr_svg(measured.readings, band, standalone=False, target_hz=measured.target_hz,
+                                       antenna_end=antenna),
                     "smith_svg": smith_svg(measured.readings, standalone=False),
                     "quiz": _quiz(antenna_questions(measured.summary)),
                     "notice": restricted_notice(*band_range(band)), **self._view(measured)}
@@ -261,10 +282,16 @@ class Api:
         {"ok": True, report, smith_svg} or {"ok": False, error}."""
         def measure():
             measured = measure_cable(no_antenna, vf, length, max_length, self._connect, names=_FIELDS)
+            self._coax = measured.result
+            try:
+                feedline_from(measured.result)
+                coax = {"usable": True, "why": ""}
+            except ValueError as error:
+                coax = {"usable": False, "why": str(error)}
             echoes = "" if measured.faults is None else fault_svg(measured.faults, standalone=False)
             return {"report": measured.report, "smith_svg": smith_svg(measured.readings, standalone=False, cable=True),
                     "swr_svg": echoes,  # the page's plot slot: a cable has no SWR plot
-                    "quiz": _quiz(cable_questions(measured.result))}
+                    "quiz": _quiz(cable_questions(measured.result)), "coax": coax}
         return self._one_at_a_time(measure)
 
     def transformer(self, no_antenna, ratio, resistor) -> dict:

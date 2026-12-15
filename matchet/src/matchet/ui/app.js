@@ -198,7 +198,8 @@ const sweepOnce = () => ask(() => window.pywebview.api.sweep(currentBand, $("tar
                                                              $("antenna-length").value, $("antenna-type").value,
                                                              endFed() ? $("main-band").value : "",
                                                              $("calibrated-for").value,
-                                                             $("nanovna-view").checked));
+                                                             $("nanovna-view").checked,
+                                                             $("through-coax").checked));
 $("antenna-type").addEventListener("change", () => { $("main-band-field").hidden = !endFed(); });
 
 function lock(locked) {
@@ -513,8 +514,10 @@ $("cable-controls").addEventListener("submit", async (event) => {
   for (const id of fields) $(id).disabled = true;
   running(true);
   $("status").textContent = "Checking the cable…";
-  await ask(() => window.pywebview.api.cable($("no-antenna").checked, $("vf").value, $("length").value,
-                                              $("max-length").value));
+  let answer = null;
+  await ask(async () => (answer = await window.pywebview.api.cable($("no-antenna").checked, $("vf").value,
+                                                                    $("length").value, $("max-length").value)));
+  if (answer && answer.ok) useCoax(answer.coax);
   $("no-antenna").checked = false;  // the antenna might be back on by the next check
   for (const id of fields) $(id).disabled = false;
   allowCableCheck();
@@ -662,3 +665,11 @@ $("cal-controls").addEventListener("submit", async (event) => {
 // fires "pywebviewready" (its js/api.js and js/finish.js). So check for a function, not the object.
 if (typeof window.pywebview?.api?.bands === "function") ready();
 else window.addEventListener("pywebviewready", ready, { once: true });
+
+// See through the coax: usable only after a cable check that found the far end and the loss.
+function useCoax(coax) {
+  const usable = Boolean(coax && coax.usable === true);
+  $("through-coax").disabled = !usable;
+  if (!usable) $("through-coax").checked = false;
+  $("coax-note").textContent = usable ? "Uses your last cable check" : (coax && coax.why) || "";
+}

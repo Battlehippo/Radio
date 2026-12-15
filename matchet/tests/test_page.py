@@ -25,6 +25,7 @@ window.__calFor = [];
 window.__bandsCalls = [];
 window.__stops = 0;
 window.__views = [];
+window.__coaxFlags = [];
 window.__viewSaved = [];
 window.__markers = [];
 window.__markerAnswer = null;
@@ -80,8 +81,9 @@ setTimeout(() => {
     serial_ports: async () => { window.__portCalls++; if (window.__portsFail) throw new Error("port list failed"); return window.__ports; },
     use_port: async (device) => { window.__used.push(device); return window.__portAnswer; },
     forget_ports: async () => { window.__forgot++; return window.__portAnswer; },
-    sweep: (band, target, points, length, kind, mainBand, calibratedFor, nanovnaView) => {
+    sweep: (band, target, points, length, kind, mainBand, calibratedFor, nanovnaView, throughCoax) => {
       window.__calls.push([band, target, points]);
+      window.__coaxFlags.push(throughCoax);
       window.__views.push(nanovnaView);
       window.__calFor.push(calibratedFor);
       window.__lengths.push(length);

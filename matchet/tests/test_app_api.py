@@ -1372,3 +1372,60 @@ def test_cable_check_answers_the_distance_plot():
     answer = cable_api(fake_cable_nano(planned(12.0, 0.66))).cable(True, "0.66", "", "50")
     assert answer["swr_svg"].startswith("<svg") and "<style" not in answer["swr_svg"]
     assert "Reflections along the cable" in answer["report"]
+
+
+# --- See through the coax (docs/plans/desktop-tools.md, part A) ---------------------------------------------
+
+def coax_then_40m(cable_readings):
+    nanos = [fake_cable_nano(cable_readings), good_40m()]
+    return Api(connect=lambda port: nanos.pop(0))
+
+
+def test_see_through_the_coax_needs_a_cable_check_first():
+    connected = []
+    answer = Api(connect=lambda port: connected.append(port)).sweep("40m", "", 101, through_coax=True)
+    assert answer["ok"] is False and "cable check" in answer["error"] and connected == []
+
+
+def test_a_usable_cable_check_turns_on_see_through_the_coax():
+    api = coax_then_40m(planned(12.0, 0.66))
+    checked = api.cable(True, "0.66", "", "50")
+    assert checked["coax"] == {"usable": True, "why": ""}
+    answer = api.sweep("40m", "", 101, through_coax=True)
+    assert answer["ok"] is True
+    assert "Through the coax (your cable check: 39.4 ft, VF 0.66)" in answer["report"]
+    assert 'class="swr-antenna"' in answer["swr_svg"]
+
+
+def test_a_matched_cable_check_says_why_it_cant_be_used():
+    from test_cable import cable
+    from matchet.cable import sweep_for
+    start, stop, _ = sweep_for(max_length_m=50, vf=0.66)
+    api = coax_then_40m(cable(12.0, 0.66, start=start, stop=stop, mismatch=0.05))  # a load at the far end
+    checked = api.cable(True, "0.66", "", "50")
+    assert checked["coax"]["usable"] is False and "no far end" in checked["coax"]["why"]
+    assert api.sweep("40m", "", 101, through_coax=True)["ok"] is False
+
+
+@pytest.mark.parametrize("flag", ["true", 1, None, False])
+def test_see_through_the_coax_only_when_exactly_true(flag):
+    api = coax_then_40m(planned(12.0, 0.66))
+    api.cable(True, "0.66", "", "50")
+    answer = api.sweep("40m", "", 101, through_coax=flag)
+    assert answer["ok"] is True and "Through the coax" not in answer["report"]
+
+
+# --- Matching network (docs/plans/desktop-tools.md, part B) -------------------------------------------------
+
+def test_more_detail_has_the_matching_network_at_the_radio_end():
+    answer = Api(connect=lambda port: good_40m()).sweep("40m", "", 101)
+    assert answer["ok"] is True
+    assert "Matching network at" in answer["detail"] and "at the radio end" in answer["detail"]
+    assert "Matching network" not in answer["report"]  # More detail only, not Tune
+
+
+def test_through_the_coax_the_network_is_worked_at_the_antenna():
+    api = coax_then_40m(planned(12.0, 0.66))
+    api.cable(True, "0.66", "", "50")
+    answer = api.sweep("40m", "", 101, through_coax=True)
+    assert "at the antenna's feedpoint" in answer["detail"]
