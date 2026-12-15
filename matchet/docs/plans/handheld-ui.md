@@ -179,6 +179,39 @@ and then buttons for the other options"; chose one column of big buttons, and ti
    steps it forward. Start still needs its own press: nothing sweeps before.
 7. Simulator paths: Home (with and without sweeps), each button focused, the check menu, the list's Back row.
 
+## Home's SWR chart and Smith chart: any range, as the stock NanoVNA (user 2026-12-15)
+
+User: keep the band buttons, and put SWR and Smith buttons on Home too "so Matchet can retain some of the
+stock functionality of a NanoVNA". Chose: a Start/Stop setup like the stock STIMULUS menu; the cursor
+shows frequency, SWR and R + jX.
+
+1. **Home** gets two buttons after Cable check: SWR chart, Smith chart (six in all; the buttons get shorter
+   so all six fit, nothing scrolls). Each opens the sweep setup.
+2. **Sweep setup** (knob-style, as the transformer's): Start, Stop and Step. Tilting on Start or Stop moves
+   it to the next whole Step (50 kHz up a 1 MHz Step is 1 MHz, then 2 MHz), so values stay round and show
+   exactly; tilting on Step picks 1 kHz, 10 kHz, 100 kHz, 1 MHz, 10 MHz or 100 MHz **(my call)**. Press moves Start,
+   Stop, Step, then the buttons (Back, Chart); a tap on an option steps it forward. Nothing sweeps before
+   Chart is pressed.
+3. **Limits:** the firmware's own, 600 Hz to 2.7 GHz (nanovna.h FREQUENCY_MIN/MAX; checked equal at build
+   time); Start stays at least 1 kHz under Stop; tilting past a limit stops there. Above 300 MHz the H
+   measures on harmonics (FREQUENCY_THRESHOLD): one line says readings there are weaker and noisier.
+   Nothing is refused (the 12-14 rule); a range touching a 15.205 restricted band shows the notice line.
+4. **Remembered until power-off,** no flash writes. First time: 50 kHz to 900 MHz, NanoVNA-D's own default
+   (main.c), Step 1 MHz **(my call)**.
+5. **The chart:** the same SWR graph and Smith chart as a band's, sweeping Start to Stop, the switch kept.
+   The title is the range; the graph spans the whole sweep, its ends labeled; one line gives the best SWR and
+   where. No trim advice and no antenna-type button: there's no band to trim toward. A restricted range's
+   notice is the bottom line.
+6. **The cursor,** at the top where a band's big value is (the stock NanoVNA's marker spot; the whole
+   reading is 280 px, wider than the 240 px screen, so it takes two lines **(my call)**): its frequency (to
+   the kHz, or Hz under 1 MHz), then its SWR and R + jX ohm ("over 9999 ohm" past that). The jog moves it
+   over the whole sweep.
+7. **Back** from the chart returns to the setup on Chart; Back from the setup returns Home on the button
+   that opened it.
+8. Simulator paths: Home with six buttons, the setup (each option focused, a limit hit, the harmonics
+   line, a restricted range), both charts with the cursor line. The band charts are unchanged (their
+   tests stay as they are).
+
 ## Cable check: acceptance criteria (user 2026-12-14: coax list only; distance to fault after)
 
 The app's check (cable.py, cable_report): with the far end open or shorted, a line fitted to the echo's
