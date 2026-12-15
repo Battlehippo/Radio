@@ -179,6 +179,20 @@ and then buttons for the other options"; chose one column of big buttons, and ti
    steps it forward. Start still needs its own press: nothing sweeps before.
 7. Simulator paths: Home (with and without sweeps), each button focused, the check menu, the list's Back row.
 
+## Repainting without a flash (user 2026-12-15)
+
+User, after the hold-to-repeat: "when scrolling the screen is flashing". Cause: the list, the menus and the
+setups blanked the whole screen and drew it again on every step (the LCD shows the black between); the
+charts erased and redrew the whole trace when only the cursor moved.
+
+1. Stepping on the same screen repaints only what changed, each part over its own background: the
+   list's rows, Home's and the check's buttons, a setup's rows, notes and buttons. Never the whole screen.
+2. What's on the LCD after is exactly what a whole redraw draws (checked pixel for pixel, every step).
+3. The charts: the cursor moving alone erases only its old square; the trace and the grid stay. The
+   cursor's text keeps its unchanged first letters; only the digits that changed are rewritten.
+4. Anything else that drew on the LCD (touch calibration, the touch test, the computer's) still makes the
+   next draw whole, and so does another screen.
+
 ## Holding the jog tilted repeats (user 2026-12-15)
 
 User: "if you hold the tilt on jog it continues to scroll instead of having to tilt and untilt".
