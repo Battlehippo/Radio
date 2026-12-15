@@ -51,6 +51,39 @@ Step 3 of [firmware-and-flasher.md](firmware-and-flasher.md). The firmware is th
 5. **Cancel** at any step leaves the previous calibration as it was.
 6. Simulator paths: every step, each wrong-part case, cancel, and saving.
 
+### On the NanoVNA (user 2026-12-15: "wire up calibration"; before the choke and through-loss tests)
+
+The screens above were built and tested on the PC; the firmware never gave them their functions, so
+Calibrate was hidden on the unit. Now:
+
+7. **Measuring** a step sweeps the range in 101 points with NanoVNA-D's own `cal_collect` (what its menus
+   and the `cal` command use). OPEN starts a new calibration (`cal reset`); the sweeping stops while the
+   wizard is open.
+8. **Wrong part, from raw readings:** raw (uncalibrated) readings aren't on a known scale, so the checks
+   compare the standards with each other, not with fixed numbers (judgement, checked on the unit):
+   - SHORT: if it's within 25% of the OPEN's own size of the OPEN, "reads like an OPEN".
+   - LOAD: an ideal load reads halfway between OPEN and SHORT; if it's further from halfway than 60% of
+     half their distance, it reads like whichever of the two it's nearer.
+   - THRU: if what arrives at PORT 2 is under 5% of the OPEN/SHORT half-distance, "nothing arrives at
+     PORT 2". OPEN itself has nothing to compare with: taken as it reads.
+   A swapped OPEN and SHORT can't be told apart this way.
+9. **THRU, optional, step 4:** after LOAD, "Step 4 of 4, optional": a short cable from PORT 1 to PORT 2,
+   "for port 2 tests", with Measure, Skip and Cancel. Skip saves without it; a THRU that wasn't taken
+   (nothing arrived) is never used.
+10. **Saving** works out the calibration (NanoVNA-D's `cal_done`) and saves it to the range's slot
+    (`caldata_save`: the calibration area only, never the program or settings). Before measuring, the
+    range screen says what that slot holds now ("Slot 2 now: 1.8-30 MHz" or "Slot 2 is empty"), since saving
+    replaces it.
+11. **Cancel** loads back the slot that was in use. If the calibration in use wasn't from a slot (made
+    over USB and not saved), it can't be brought back; the step screen says so before the first Measure.
+    With no slot to go back to, there's no calibration until a sweep picks one (criterion 12).
+12. **Sweeps use the best calibration:** an unsaved one stays while it covers the sweep (made over USB,
+    or just now); otherwise the saved slot whose calibration covers the sweep, the narrowest if several
+    do; with none, the one in use stays. A slot saved without a calibration doesn't count.
+14. **A save is read back:** the slot's flash is compared with what was meant to be written (NanoVNA-D
+    doesn't check); a difference says "Not saved" and puts the previous calibration back.
+13. The step and done screens fit (simulator), and their updates don't flash (redraw test).
+
 ## Tune Mode: acceptance criteria (user chose "both", 2026-12-14)
 
 For trimming an antenna: the preset's band sweeps over and over, each sweep updating the screen.
