@@ -17,6 +17,8 @@ FALLBACKS = Path(__file__).parent / "licenses"
 LICENSE_FILE = re.compile(r"LICEN[CS]E|COPYING|NOTICE", re.I)
 LIBUSB_FILE = re.compile(r"^(lib)?usb-1\.0")
 LIBUSB = "libusb (GNU LGPL 2.1)"
+# Indexes the system builds from what's installed (GTK's icon and MIME lookups): data, not anyone's software.
+GENERATED = {"icon-theme.cache", "mime.cache", "giomodule.cache"}
 HEADER = """\
 Matchet is under the MIT License. The packaged app also contains the software below, each under its
 own license; the full texts follow.
@@ -55,7 +57,10 @@ def _package_license(dist, fallbacks):
 
 def _dpkg_copyright(path):
     """(package, copyright text) of the Debian package that installed path, or None."""
-    for candidate in dict.fromkeys([path, os.path.realpath(path)]):
+    real = os.path.realpath(path)
+    # Ubuntu 24.04 merged /lib into /usr/lib, and dpkg may know a file by either path.
+    merged = real.removeprefix("/usr") if real.startswith("/usr/lib/") else real
+    for candidate in dict.fromkeys([path, real, merged]):
         try:
             found = subprocess.run(["dpkg", "-S", candidate], capture_output=True, text=True, check=False)
         except FileNotFoundError:  # not Debian or Ubuntu
@@ -77,7 +82,7 @@ def collect(entries, ours, fallbacks=FALLBACKS, dpkg_copyright=_dpkg_copyright):
         if not src or src == "-" or not os.path.exists(src):  # made by PyInstaller, not copied
             continue
         real = os.path.realpath(src)
-        if any(real.startswith(folder) for folder in ours):
+        if any(real.startswith(folder) for folder in ours) or os.path.basename(real) in GENERATED:
             continue
         if LIBUSB_FILE.match(os.path.basename(real)):
             found[LIBUSB] = ("Source: https://github.com/libusb/libusb\n\n"

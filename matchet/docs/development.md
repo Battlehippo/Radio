@@ -49,7 +49,14 @@ MATCHET_WINDOW=1 .venv/bin/pytest tests/test_window.py       # the real pywebvie
 | `test_app_api.py` | Everything the page can call: input checks, one sweep at a time, the gates, calibration order, the port picker, the only-our-page check (T5, T7) |
 | `test_page.py` | The page in Chromium and WebKit with a fake bridge: every tab, Live, locks, errors, text-not-markup, no CSP errors (T8) |
 | `test_window.py` | The real window's self-test, the navigation guard and quitting (T7, T8) |
-| `test_hardware.py` | The real NanoVNA (opt-in) |
+| `test_presets.py`, `test_restricted.py`, `test_firmware_tables.py` | Band presets, the 47 CFR 15.205(a) notice (never a refusal), and the firmware's tables generated from the same data |
+| `test_antenna_type.py`, `test_multiband.py`, `test_calibration_range.py` | Antenna-type advice, several bands in one run, what the NanoVNA is calibrated for |
+| `test_match.py`, `test_feedline.py`, `test_fault.py`, `test_touchstone.py` | Matching networks, seeing through the coax, distance-to-fault, `.s1p` files |
+| `test_stock_screen.py`, `test_app_nanovna_view.py`, `test_page_traces.py` | The NanoVNA view: the stock screen's layout and traces |
+| `test_dfuse.py`, `test_usb_dfu.py`, `test_flasher_file.py`, `test_flasher_install.py`, `test_flash_cli.py`, `test_app_flash.py`, `test_page_firmware.py` | Installing firmware: the DFU protocol, which files are accepted, backup first, never the calibration area, read-back, restore (T10) |
+| `test_guards.py` | Tests get a temporary home folder and can't reach real USB |
+| `test_notices.py` | The packaged app's third-party license notices |
+| `test_hardware.py`, `test_hardware_dfu.py` | The real NanoVNA (opt-in) |
 
 GitHub Actions runs the tests on every push that touches this folder (`.github/workflows/matchet-tests.yml`, Python 3.12 and 3.15), then `pip-audit`. Gitleaks scans the whole repository for committed secrets.
 
@@ -83,6 +90,8 @@ Nothing is public until you publish the draft.
 
 **Why Windows uses an installer, not a zip.** Windows marks a downloaded zip as coming from the internet, and Explorer copies that mark onto every extracted file. .NET then refuses to load the window's library ("Failed to resolve Python.Runtime.Loader.Initialize"). Files written by an installer don't get the mark. `.github/workflows/windows-download-check.yml` proves this on every release.
 
+**Third-party licenses.** `packaging/notices.py`, run by matchet.spec after its Analysis, traces every bundled file to where it came from (a Python package's license file; Python's own license page, `licenses/python-3.12.txt`, which also covers the OpenSSL, libffi, expat and zlib Python carries; on Linux the Debian package's copyright file) and writes `THIRD-PARTY-NOTICES.txt` into the app. libusb (LGPL 2.1) gets its license and source link, and stays a separate replaceable file (folder build). A file nothing covers stops the build, naming it. Packages that ship no license file have a copy in `packaging/licenses/<name>-<version>.txt`, taken from their source (pyserial, the PyObjC ones, proxy-tools; proxy-tools' metadata says MIT but its repo's LICENSE.txt is BSD, copied as is); a version bump without one fails the build. The Python notice is per minor version: moving the build off 3.12 needs that version's Doc/license.rst. The first CI run (2026-12-15) found what shouldn't ship at all, now left out in matchet.spec: on Windows the Universal C Runtime DLLs (part of Windows 10/11), copied from a Java install on the runner's PATH; on Linux every icon theme on the runner, Chrome's and Edge's logos included (now only GTK's Adwaita, English only), and GPLv3 libreadline (the `readline` module, unused by a window). System-built indexes (`icon-theme.cache`, `mime.cache`, `giomodule.cache`) need no notice.
+
 **The icon** is drawn once in `packaging/icon.svg`. After changing it, run `.venv/bin/python packaging/make_icons.py` on a Mac and commit the regenerated `Matchet.icns` and `Matchet.ico`.
 
 ## How the app is put together
@@ -102,6 +111,12 @@ There's no web server, so no web page in your browser can reach the NanoVNA. The
 | `bands.py` | Amateur band edges (47 CFR 97.301(a), (b)) |
 | `measure.py` | Shared input checks and measurements for the command and the app |
 | `app.py`, `ui/` | The app's Python side and its page |
+| `presets.py`, `restricted.py` | Band presets (ham bands plus common services) and the restricted-band notice |
+| `antenna.py`, `match.py`, `feedline.py`, `fault.py` | Antenna-type advice, matching networks, seeing through the coax, distance-to-fault |
+| `touchstone.py` | Saving and opening `.s1p` files |
+| `stock_screen.py` | The NanoVNA view (what the stock screen would draw) |
+| `flasher.py`, `dfuse.py`, `usb_dfu.py` | Installing firmware: the steps, the STM32 DFU protocol, and the USB side (pyusb with libusb) |
+| `firmware_tables.py` | Writes the firmware's C tables from `presets.py` and `restricted.py`, so the NanoVNA and the app agree |
 | `settings.py` | The app's one file, `settings.json` (Check yourself on/off, More detail open or closed, approved USB IDs) |
 
 ## NanoVNA compatibility
@@ -117,7 +132,7 @@ Checked against the firmware sources on 2026-11-17 ([DiSlord/NanoVNA-D](https://
 
 - **Python with pyserial** (2026-11-15). The NanoVNA's USB port is a serial port with a text shell, and the maths is a few formulas. Python matches the other Radio tools. Alternatives considered: NanoVNA-Saver (shows plots but doesn't explain them) and TypeScript with Web Serial (browser-first).
 - **pywebview + PyInstaller** for the app, like ft8-forecast. GTK on Linux: it's the WebKit engine the page tests run in, and the build is much smaller than with Qt.
-- **Antenna sweeps cover whole amateur bands**, never beyond. The signal is tiny, but into an antenna it's on the air. Wide sweeps only go into a cable or test setup with no antenna, and you must say so.
+- **Any range may be swept** (user, 2026-12-14; before, antenna sweeps stayed inside one amateur band). The signal is tiny, but into an antenna it's on the air, so a sweep touching a restricted band (47 CFR 15.205(a)) gets a notice to keep it brief, never a refusal. Wide test sweeps (cable, balun) still need you to confirm no antenna is connected, for correct readings.
 - **Versions** are pinned and checked on PyPI, each at least two weeks old (pyserial 3.5, pytest 9.2.0, pip-audit 2.10.1 as of 2026-11-15).
 
 ## Next
@@ -127,7 +142,5 @@ Checked against the firmware sources on 2026-11-17 ([DiSlord/NanoVNA-D](https://
   - Checked on the unit: Settings › Touch calibration (after the fix for a tap starting it with the finger still down), the battery, the power-on screen, smooth scrolling, `reset dfu` over USB.
   - Not yet: the calibration wizard (its raw "reads like" limits are judgement, and its accuracy with a 50 ohm load), the 2:1 bandwidth, Settings › Firmware update. The app's DFU steps (flasher.py `DFU_STEPS`) warn against entering DFU from the firmware's menu, written for NanoVNA-D's; whether Matchet's own entry is safe waits on that check.
   - Program space: 91,768 of 98,304 bytes (6,536 left) at fork f922116. With the SD card (`MATCHET_SD=1`) it no longer fits (1,064 bytes over); CI warns.
-- **Built (2026-12-15): third-party licenses in the packaged app.** `packaging/notices.py`, run by matchet.spec after its Analysis, traces every bundled file to where it came from (a Python package's license file; Python's own license page, `licenses/python-3.12.txt`, which also covers the OpenSSL, libffi, expat and zlib Python carries; on Linux the Debian package's copyright file) and writes `THIRD-PARTY-NOTICES.txt` into the app. libusb (LGPL 2.1) gets its license and source link, and stays a separate replaceable file (folder build). A file nothing covers stops the build, naming it. Packages that ship no license file have a copy in `packaging/licenses/<name>-<version>.txt`, taken from their source (pyserial, the PyObjC ones, proxy-tools; proxy-tools' metadata says MIT but its repo's LICENSE.txt is BSD, copied as is); a version bump without one fails the build. Checked on macOS (build + self-test); Windows and Linux are checked by matchet-app.yml's next run. The Python notice is per minor version: moving the build off 3.12 needs that version's Doc/license.rst.
 - **Noted, not planned (user, 2026-12-06):** before/after compare (part B of docs/plans/multiband-and-compare.md: save each sweep as .s1p, compare a later sweep with it). The user doesn't want it built now; kept on record.
-- **Built (2026-12-06): end-fed advice without a counterpoise.** With `--antenna efhw` the checklist's step 3 explains the coax shield acting as the counterpoise (move the coax and sweep again; a choke partway down; a short counterpoise wire if the transformer has a terminal).
 - **Later:** saving sweeps for antenna-model to compare with its predictions. (Distance-to-fault was built 2026-12-06: docs/plans/distance-to-fault.md.)
