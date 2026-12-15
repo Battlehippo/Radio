@@ -28,6 +28,13 @@ window.__views = [];
 window.__coaxFlags = [];
 window.__opens = [];
 window.__traceCalls = [];
+window.__fwInstalls = [];
+window.__fwRestoreLast = 0;
+window.__fwStep = "";
+window.__fwChoose = {ok: true, file: {name: "matchet-h.bin", size: 88480, sha256: "588aa1cc"}};
+window.__fwAnswer = {ok: true, installed: "matchet-h.bin", backup: "/b/nanovna-h-backup-1.bin", running: "Now running firmware 1.2.46."};
+window.__fwBackup = {ok: true, backup: "/b/nanovna-h-backup-2.bin"};
+window.__fwRestore = {ok: true, restored: "nanovna-h-backup-1.bin", backup: "/b/nanovna-h-backup-3.bin", running: "Now running firmware 1.2.43."};
 window.__tracesAnswer = {ok: true, screen: null};
 window.__saves = 0;
 window.__openAnswer = {ok: true, opened: null};
@@ -80,6 +87,17 @@ setTimeout(() => {
     nanovna: async () => window.__nanovna,
     settings: async () => window.__settings,
     set_traces: async (traces) => { window.__traceCalls.push(traces); return window.__tracesAnswer; },
+    firmware_info: async () => ({ok: true, steps: "Put the NanoVNA in DFU mode", windows: window.__windows || false}),
+    firmware_choose: async () => window.__fwChoose,
+    firmware_step: async () => ({step: window.__fwStep}),
+    firmware_install: (sha, known) => {
+      window.__fwInstalls.push([sha, known]);
+      if (!window.__hold) return Promise.resolve(window.__fwAnswer);
+      return new Promise(resolve => { window.__release = () => resolve(window.__fwAnswer); });
+    },
+    firmware_backup: async () => window.__fwBackup,
+    firmware_restore: async () => window.__fwRestore,
+    firmware_restore_last: async () => { window.__fwRestoreLast++; return window.__fwRestore; },
     set_quiz: async (on) => { window.__saved.push(on); return window.__saveAnswer; },
     set_nanovna_view: async (on) => { window.__viewSaved.push(on); return window.__saveAnswer; },
     move_marker: async (index) => { window.__markers.push(index); return window.__markerAnswer; },
@@ -864,6 +882,8 @@ def test_calibrated_for_is_locked_while_live_runs(app: Page):
 def test_the_arrow_keys_reach_the_calibrate_tab(app: Page):
     antenna = app.get_by_role("tab", name="Antenna")
     antenna.press("ArrowLeft")  # wraps round from the first tab to the last
+    expect(app.get_by_role("tab", name="Firmware")).to_have_attribute("aria-selected", "true")
+    app.get_by_role("tab", name="Firmware").press("ArrowLeft")
     expect(app.get_by_role("tab", name="Calibrate")).to_have_attribute("aria-selected", "true")
     expect(app.get_by_label("Band to calibrate")).to_be_visible()
 

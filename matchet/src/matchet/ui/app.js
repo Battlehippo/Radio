@@ -52,6 +52,7 @@ function ready() {
     $("cal-band").value = "";
     showQuickSelections();
     $("sweep").disabled = false;  // only now can a sweep reach Python
+    firmwareReady();
     $("open-sweep").disabled = false;
     $("live").disabled = $("multi").checked;  // ticked before Python was ready: Live stays off
     pythonReady = true;
@@ -472,7 +473,7 @@ $("live").addEventListener("click", async () => {
 });
 
 // --- tabs: Antenna (band sweeps), Cable, Balun and Calibrate ----------------------------------
-const tabs = [$("tab-antenna"), $("tab-cable"), $("tab-balun"), $("tab-calibrate")];
+const tabs = [$("tab-antenna"), $("tab-cable"), $("tab-balun"), $("tab-calibrate"), $("tab-firmware")];
 
 function selectTab(tab) {
   if (tab.getAttribute("aria-selected") === "true") return;
@@ -482,7 +483,9 @@ function selectTab(tab) {
     each.tabIndex = selected ? 0 : -1;  // roving tabindex: Tab reaches only the selected tab
     $(each.getAttribute("aria-controls")).hidden = !selected;
   }
-  $("quiz-option").hidden = tab === $("tab-calibrate") || tab === $("tab-balun");  // these ask no questions
+  $("quiz-option").hidden = tab === $("tab-calibrate") || tab === $("tab-balun") || tab === $("tab-firmware");  // these ask no questions
+  $("nanovna-view-option").hidden = tab === $("tab-firmware");  // nothing to draw while installing
+  $("traces").hidden = tab === $("tab-firmware") || !$("nanovna-view").checked;
   // A band's results aren't this cable's (or the other way round), and the boxes are confirmed afresh.
   show({ ok: true, report: "", smith_svg: "" });
   $("no-antenna").checked = $("balun-no-antenna").checked = false;
@@ -756,3 +759,98 @@ async function traceChanged(event) {
     $("error").textContent = `Couldn't reach matchet's Python side: ${error}`;
   }
 }
+
+// --- the Firmware tab: install, back up, restore (flasher.py through Python; the page never names a file) ---
+let fwFileOk = false;  // the chosen file passed every check
+let fwBusy = false;
+
+async function firmwareReady() {
+  try {
+    const info = await window.pywebview.api.firmware_info();
+    $("fw-steps").textContent = info.steps;  // text, never markup
+    $("fw-windows").hidden = info.windows !== true;
+  } catch (error) {
+    $("error").textContent = `Couldn't reach matchet's Python side: ${error}`;
+  }
+  fwAllow();
+}
+
+// Install needs a checked file and its source: the release's checksum, or the tick.
+function fwAllow() {
+  for (const id of ["fw-choose", "fw-backup", "fw-restore", "fw-sha", "fw-source"]) $(id).disabled = fwBusy;
+  $("fw-restore-last").disabled = fwBusy;
+  const vouched = $("fw-sha").value.trim() !== "" || $("fw-source").checked;
+  $("fw-install").disabled = fwBusy || !fwFileOk || !vouched;
+}
+$("fw-sha").addEventListener("input", fwAllow);
+$("fw-source").addEventListener("change", fwAllow);
+
+function fwShowFile(file) {
+  $("fw-file").textContent = file ? `${file.name}: ${file.size.toLocaleString("en-US")} bytes, SHA-256 ${file.sha256 || "(not worked out: too big)"}` : "";
+}
+
+$("fw-choose").addEventListener("click", async () => {
+  fwBusy = true; fwAllow();
+  try {
+    const answer = await window.pywebview.api.firmware_choose();
+    if (!(answer.ok && answer.file === null)) {  // cancelled: the file chosen before stays
+      fwFileOk = answer.ok === true;
+      fwShowFile(answer.file);
+      $("error").textContent = answer.ok ? "" : answer.error;
+    }
+  } catch (error) {
+    $("error").textContent = `Couldn't reach matchet's Python side: ${error}`;
+  }
+  fwBusy = false; fwAllow();
+});
+
+// One flasher job: everything else off, the step Python reports shown until it answers.
+async function fwJob(call, done) {
+  fwBusy = true; fwAllow();
+  running(true);
+  $("error").textContent = $("fw-result").textContent = "";
+  const warning = "Don't unplug the NanoVNA or close Matchet.";
+  $("fw-step").textContent = warning;
+  const timer = setInterval(async () => {
+    try {
+      const now = await window.pywebview.api.firmware_step();
+      if (fwBusy && now.step) $("fw-step").textContent = `${now.step} ${warning}`;
+    } catch (error) { /* the job's own answer says what went wrong */ }
+  }, 300);
+  let answer;
+  try {
+    answer = await call();
+  } catch (error) {
+    answer = { ok: false, error: `Couldn't reach matchet's Python side: ${error}` };
+  }
+  clearInterval(timer);
+  fwBusy = false;
+  $("fw-step").textContent = "";
+  running(false);
+  if (answer.ok) {
+    const text = done(answer);
+    if (text) $("fw-result").textContent = text;
+  } else {
+    $("error").textContent = answer.error;
+    $("fw-result").textContent = answer.backup ? `Your backup: ${answer.backup}` : "";
+  }
+  $("fw-restore-last").hidden = !(answer.ok === false && answer.can_restore === true);
+  fwAllow();
+}
+
+const fwRunning = (answer) => answer.running ? ` ${answer.running}` : "";
+
+$("fw-controls").addEventListener("submit", (event) => {
+  event.preventDefault();
+  if ($("fw-install").disabled) return;
+  fwJob(() => window.pywebview.api.firmware_install($("fw-sha").value, $("fw-source").checked),
+        (a) => `Installed ${a.installed}. Backup of what was on it: ${a.backup}.${fwRunning(a)}`);
+});
+$("fw-backup").addEventListener("click", () =>
+  fwJob(() => window.pywebview.api.firmware_backup(), (a) => `Backed up to ${a.backup}.`));
+$("fw-restore").addEventListener("click", () =>
+  fwJob(() => window.pywebview.api.firmware_restore(),
+        (a) => a.restored ? `Restored ${a.restored}. Backup of what was on it: ${a.backup}.${fwRunning(a)}` : ""));
+$("fw-restore-last").addEventListener("click", () =>
+  fwJob(() => window.pywebview.api.firmware_restore_last(),
+        (a) => `Restored ${a.restored}. Backup of what was on it: ${a.backup}.${fwRunning(a)}`));

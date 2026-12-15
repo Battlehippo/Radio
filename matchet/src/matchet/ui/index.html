@@ -22,6 +22,7 @@
       <button id="tab-cable" type="button" role="tab" aria-selected="false" aria-controls="cable-panel" tabindex="-1">Cable</button>
       <button id="tab-balun" type="button" role="tab" aria-selected="false" aria-controls="balun-panel" tabindex="-1">Balun</button>
       <button id="tab-calibrate" type="button" role="tab" aria-selected="false" aria-controls="calibrate-panel" tabindex="-1">Calibrate</button>
+      <button id="tab-firmware" type="button" role="tab" aria-selected="false" aria-controls="firmware-panel" tabindex="-1">Firmware</button>
     </div>
     <p id="connection" role="status" aria-label="NanoVNA"></p>
     <!-- Shown only when no NanoVNA is found but other USB serial ports are plugged in: some NanoVNAs
@@ -152,6 +153,32 @@
       calibration covers only the band (or HF wide range) you choose, and isn't saved in the NanoVNA. Tick Both
       ports to add two steps for CH1, the port that measures what gets through something.</p>
   </section>
+  <section id="firmware-panel" role="tabpanel" aria-labelledby="tab-firmware" hidden>
+    <!-- Installs firmware on a 2.8" NanoVNA-H in DFU mode (flasher.py, as `matchet flash`): a backup of the
+         whole flash first, the calibrations kept. The page never names a file: Python keeps what the
+         window's own dialog chose. -->
+    <pre id="fw-steps"></pre>
+    <p id="fw-windows" class="hint" hidden>On Windows the NanoVNA in DFU mode may need the WinUSB driver
+      before Matchet can see it. That isn't checked yet: if Install says no NanoVNA was found, that's the likely cause.</p>
+    <form id="fw-controls">
+      <button id="fw-choose" type="button" disabled>Choose file…</button>
+      <p id="fw-file" role="status"></p>
+      <label for="fw-sha">Release SHA-256 (optional)</label>
+      <input id="fw-sha" type="text" autocomplete="off" spellcheck="false" maxlength="80">
+      <label><input id="fw-source" type="checkbox"> I know where this file came from</label>
+      <button id="fw-install" type="submit" disabled>Install</button>
+    </form>
+    <p>
+      <button id="fw-backup" type="button" disabled>Backup only</button>
+      <button id="fw-restore" type="button" disabled>Restore a backup…</button>
+      <button id="fw-restore-last" type="button" hidden>Restore this backup</button>
+    </p>
+    <p id="fw-step" class="instruction" role="status" aria-live="polite"></p>
+    <p id="fw-result" role="status"></p>
+    <p class="hint">Installing reads the NanoVNA's whole memory into a backup file first (Documents/Matchet/NanoVNA
+      backups), then writes only the program. The calibrations live in the part it never writes. If anything goes
+      wrong, the NanoVNA's own installer can't be damaged: put it in DFU mode and install again, or restore the backup.</p>
+  </section>
   </div>
   <div id="result-column">
   <!-- On the Antenna and Cable tabs (Balun and Calibrate ask nothing). Python remembers the choice. -->
@@ -161,7 +188,7 @@
   <!-- A sweep touching a 47 CFR 15.205(a) restricted band: a reminder, never a refusal (restricted.py). -->
   <p id="notice" role="status" aria-label="Notice"></p>
   <!-- The NanoVNA's stock screen for the last sweep (stock_screen.py); Python remembers the switch. -->
-  <p><label><input id="nanovna-view" type="checkbox" disabled> Show NanoVNA screen</label></p>
+  <p id="nanovna-view-option"><label><input id="nanovna-view" type="checkbox" disabled> Show NanoVNA screen</label></p>
   <!-- Its four traces, as the NanoVNA's DISPLAY menu (stock_screen.py FORMATS); rows built by app.js. -->
   <fieldset id="traces" hidden><legend>NanoVNA traces</legend></fieldset>
   <main>

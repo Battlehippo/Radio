@@ -76,6 +76,35 @@ installing the wrong board's file.
 10. **After:** it leaves DFU so the NanoVNA starts, then reads `version` over serial to show what's running.
 11. **Both places:** a `matchet flash` command and an app screen, with the same checks and messages.
 
+## The app's Firmware tab: acceptance criteria (user asked 2026-12-15; approved and built the same day)
+
+Criterion 11's app screen. The same flasher code as `matchet flash` (flasher.py, usb_dfu.py), the same
+checks and messages; only the steps around it differ. Items marked **(my call)** are open to veto.
+
+1. **A Firmware tab** beside Antenna, Cable, Balun and Calibrate **(my call)**, with the DFU steps (the same
+   text as the command's) and what the flasher does: backup first, the calibrations kept.
+2. **Choose file…** opens the window's own dialog (.bin only). Python reads the file (at most 128 KB read)
+   and shows its name, size, SHA-256 and the result of every check in criterion 4 **before** anything else
+   can happen. A refused file says why and Install stays off.
+3. **The file's source:** an optional box for the release's published SHA-256 (as `--sha256`); if filled it
+   must match. With it empty, Install needs a tick: "I know where this file came from" **(my call: no
+   download of release sums; the app stays offline)**.
+4. **The page never names a path.** Python keeps the chosen file and backup between calls; the page only
+   says "install the chosen file". A page that isn't Matchet's own gets nothing (as every call).
+5. **Install** looks for the NanoVNA in DFU mode (USB 0483:df11 only, never the serial port, never `reset
+   dfu`). None found: "No NanoVNA in DFU mode found" with the steps; nothing written.
+6. **While it runs:** one step at a time on screen (backing up, writing, checking, restarting), every other
+   control off (the one-NanoVNA lock, so no sweep can start), and "Don't unplug the NanoVNA or close
+   Matchet". No Stop button: a write can't be stopped safely halfway **(my call)**.
+7. **After:** "Installed <file>", the backup's place, and the version the NanoVNA reports over USB.
+8. **When it fails:** the command's message, the backup's place, and a **Restore this backup** button.
+9. **Backup only** and **Restore a backup…** (any backup the flasher saved, checked against its .sha256).
+10. **Windows:** the DFU device may need a WinUSB driver there (unverified, see Open); until checked, the
+    tab says so on Windows instead of failing silently.
+11. Tests: the API with the fake DFU device and a fake file chooser (every refusal, the source tick, a
+    failed write with its backup, restore, no path from the page, a foreign page); the page with the fake
+    Python (buttons on and off at each step, the messages). Then one install on the user's NanoVNA.
+
 ## Security (OWASP IoT Top 10)
 
 - I4, lack of a secure update mechanism: checks 3-4 and 7 (backup, integrity, read-back), plus the release
