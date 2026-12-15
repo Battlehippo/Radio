@@ -78,6 +78,13 @@ non-UTF-8 files, a name not ending in .s1p. Not yet tried in the real window's d
 
 ## D. NanoVNA view: trace choices
 
+Built 2026-12-15 (stock_screen.py FORMATS/check_traces; Api.set_traces; settings "traces"; page "NanoVNA
+traces" menus, shown with the view). From the firmware source: SWR's 1.0 sits on the bottom line (refpos
+shifted one unit), |S| over 0.99 is infinite SWR, infinity prints as "∞ " then the symbol ("∞ Ω"), an
+infinite value draws on the top edge, and the Smith circles are drawn only with a SMITH trace. Choosing
+S21 turns off the formats it can't show; a format it can't show becomes LOGMAG. Colors stay with the
+trace number. Not yet compared side by side with the real NanoVNA for a non-stock trace.
+
 1. Each of the four traces can be set like the NanoVNA's DISPLAY menu: channel S11 or S21, and a format
    from LOGMAG, PHASE, SMITH, SWR, LINEAR, REAL, IMAG, R, X, |Z|, or OFF **(my call: the common ones;
    S21 only with LOGMAG, PHASE, SMITH, LINEAR, REAL, IMAG, as the firmware's S11_AND_S21_TYPE_MASK)**.

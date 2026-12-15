@@ -27,6 +27,8 @@ window.__stops = 0;
 window.__views = [];
 window.__coaxFlags = [];
 window.__opens = [];
+window.__traceCalls = [];
+window.__tracesAnswer = {ok: true, screen: null};
 window.__saves = 0;
 window.__openAnswer = {ok: true, opened: null};
 window.__saveSweepAnswer = {ok: true, saved: null};
@@ -77,6 +79,7 @@ setTimeout(() => {
                                 {group: "Aircraft", presets: ["Airband", "ADS-B"]}],
     nanovna: async () => window.__nanovna,
     settings: async () => window.__settings,
+    set_traces: async (traces) => { window.__traceCalls.push(traces); return window.__tracesAnswer; },
     set_quiz: async (on) => { window.__saved.push(on); return window.__saveAnswer; },
     set_nanovna_view: async (on) => { window.__viewSaved.push(on); return window.__saveAnswer; },
     move_marker: async (index) => { window.__markers.push(index); return window.__markerAnswer; },

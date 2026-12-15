@@ -94,3 +94,119 @@ def test_a_bad_marker_or_a_one_point_sweep_is_refused(sweep, marker):
 def test_the_screen_says_where_the_marker_is_for_the_arrow_keys():
     screen = stock_screen(flat(7_000_000, 7_300_000), marker=4)
     assert (screen["marker_index"], screen["last_index"]) == (4, 10)
+
+
+# --- Trace choices (docs/plans/desktop-tools.md, part D) -------------------------------------------------
+# Each format's scale, reference line, value and label come from plot.c trace_info_list (NanoVNA-D 1.2.46):
+# the label is "<name> <scale>%F<symbol>/" then the marker's value; %F gives SI prefixes (0.25 -> 250m).
+
+from matchet.stock_screen import DEFAULT_TRACES, check_traces  # noqa: E402
+
+S_HALF = 0.5 + 0j  # |S11| 0.5: SWR 3, return loss 6.02 dB, Z = 150 ohms
+
+
+def one(fmt, channel="S11", s11=S_HALF, s21=0.5j):
+    """The screen with only trace 1 on, as (label, points)."""
+    traces = [(channel, fmt), ("S11", "OFF"), ("S11", "OFF"), ("S11", "OFF")]
+    screen = stock_screen(flat(7_000_000, 7_300_000, 3, s11, s21), marker=1, traces=traces)
+    assert len(screen["traces"]) == 1
+    return screen["traces"][0]["label"], screen["traces"][0]["points"][1][1], screen
+
+
+@pytest.mark.parametrize("fmt, label, y", [
+    # SWR: 0.25 a division, 1.0 on the bottom line: (3 - 1) / 0.25 = 8 divisions up = the top
+    ("SWR", "S11 SWR 250m/ 3.000", 0),
+    # LINEAR: |S| 0.125 a division from the bottom: 0.5 is 4 divisions up, y 232 - 116
+    ("LINEAR", "S11 LINEAR 125m/ 0.500000", 116),
+    # REAL: 0.25 a division, 0 on the middle line (4): 0.5 is 2 divisions above it, y 116 - 58
+    ("REAL", "S11 REAL 250m/ 0.500000", 58),
+    ("IMAG", "S11 IMAG 250m/ 0.000000j", 116),
+    # R: 100 ohms a division from the bottom: 150 ohms is 1.5 divisions up, y 232 - 43.5
+    ("R", "S11 R 100Ω/ 150Ω", 188.5),
+    ("X", "S11 X 100Ω/ 0Ω", 116),
+    # |Z|: 50 ohms a division from the bottom: 150 is 3 up, y 232 - 87
+    ("|Z|", "S11 |Z| 50Ω/ 150Ω", 145),
+    ("PHASE", "S11 PHASE 90°/ 0.00°", 116),
+    ("LOGMAG", "S11 LOGMAG 10dB/ -6.02dB", pytest.approx(29 + 6.0206 * 2.9, abs=0.01)),
+])
+def test_each_format_draws_and_labels_as_the_nanovna(fmt, label, y):
+    shown, marker_y, _ = one(fmt)
+    assert shown == label and marker_y == pytest.approx(y)
+
+
+def test_reactance_keeps_its_sign_and_prefix():
+    z = complex(50, -1500)
+    shown, _, _ = one("X", s11=(z - 50) / (z + 50))
+    assert shown == "S11 X 100Ω/ -1.5kΩ"
+
+
+def test_an_open_is_infinite_swr_at_the_top():
+    shown, y, _ = one("SWR", s11=1 + 0j)
+    assert shown == "S11 SWR 250m/ ∞" and y == 0
+
+
+def test_over_0_99_is_infinite_swr_as_the_firmware():
+    assert one("SWR", s11=0.995 + 0j)[0].endswith("∞")
+
+
+def test_an_open_has_infinite_resistance():
+    # chprintf prints infinity as the font's ∞ and a space, then the symbol follows: "∞ Ω"
+    assert one("R", s11=1 + 0j)[0] == "S11 R 100Ω/ ∞ Ω" and one("|Z|", s11=1 + 0j)[0] == "S11 |Z| 50Ω/ ∞ Ω"
+
+
+def test_s21_traces_read_s21():
+    shown, _, _ = one("PHASE", channel="S21")  # S21 is 0.5j: +90 degrees
+    assert shown == "S21 PHASE 90°/ 90.00°"
+
+
+def test_off_traces_are_left_out_but_keep_their_colors():
+    traces = [("S11", "OFF"), ("S21", "LOGMAG"), ("S11", "OFF"), ("S21", "PHASE")]
+    drawn = stock_screen(flat(7_000_000, 7_300_000), marker=0, traces=traces)["traces"]
+    assert [t["color"] for t in drawn] == ["#00ffff", "#ff00ff"]  # trace 2's and trace 4's
+
+
+def test_the_smith_grid_only_with_a_smith_trace():
+    sweep = flat(7_000_000, 7_300_000)
+    assert stock_screen(sweep, marker=0)["smith_grid"] is True  # the stock four include S11 SMITH
+    no_smith = [("S11", "SWR"), ("S21", "LOGMAG"), ("S11", "OFF"), ("S11", "OFF")]
+    assert stock_screen(sweep, marker=0, traces=no_smith)["smith_grid"] is False
+
+
+def test_all_off_draws_no_trace():
+    screen = stock_screen(flat(7_000_000, 7_300_000), marker=0, traces=[("S11", "OFF")] * 4)
+    assert screen["traces"] == []
+
+
+def test_default_is_the_stock_four():
+    sweep = flat(7_000_000, 7_300_000)
+    assert stock_screen(sweep, marker=0) == stock_screen(sweep, marker=0, traces=DEFAULT_TRACES)
+
+
+def test_check_traces_accepts_lists_from_the_page():
+    assert check_traces([["S21", "SMITH"], ["S11", "SWR"], ["S11", "OFF"], ["S21", "OFF"]]) == \
+        (("S21", "SMITH"), ("S11", "SWR"), ("S11", "OFF"), ("S21", "OFF"))
+
+
+@pytest.mark.parametrize("traces, words", [
+    ([("S21", "SWR")] + [("S11", "OFF")] * 3, "trace 1: S21 can't show SWR"),
+    ([("S11", "OFF")] * 3 + [("S21", "R")], "trace 4: S21 can't show R"),
+    ([("S11", "BOGUS")] + [("S11", "OFF")] * 3, "trace 1: unknown format"),
+    ([("S12", "LOGMAG")] + [("S11", "OFF")] * 3, "trace 1: channel must be S11 or S21"),
+    ([("S11", "OFF")] * 3, "four traces"),
+    ([("S11", "OFF")] * 5, "four traces"),
+    ("S11 LOGMAG", "four traces"),
+    (None, "four traces"),
+    ([("S11",)] + [("S11", "OFF")] * 3, "trace 1: a channel and a format"),
+    ([("S11", 3)] + [("S11", "OFF")] * 3, "trace 1: unknown format"),
+    ([("s11", "logmag")] + [("S11", "OFF")] * 3, "trace 1: channel must be S11 or S21"),  # exact, as shown
+])
+def test_check_traces_refuses(traces, words):
+    with pytest.raises(ValueError) as error:
+        check_traces(traces)
+    assert words.lower() in str(error.value).lower()
+
+
+def test_a_refused_trace_never_quotes_long_input():
+    with pytest.raises(ValueError) as error:
+        check_traces([("S11", "<script>" * 50)] + [("S11", "OFF")] * 3)
+    assert "<script>" not in str(error.value)

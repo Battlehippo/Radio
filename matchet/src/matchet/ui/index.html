@@ -162,6 +162,8 @@
   <p id="notice" role="status" aria-label="Notice"></p>
   <!-- The NanoVNA's stock screen for the last sweep (stock_screen.py); Python remembers the switch. -->
   <p><label><input id="nanovna-view" type="checkbox" disabled> Show NanoVNA screen</label></p>
+  <!-- Its four traces, as the NanoVNA's DISPLAY menu (stock_screen.py FORMATS); rows built by app.js. -->
+  <fieldset id="traces" hidden><legend>NanoVNA traces</legend></fieldset>
   <main>
     <div class="plots">
       <figure id="swr" aria-label="SWR across the band"></figure>

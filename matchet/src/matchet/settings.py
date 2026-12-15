@@ -1,5 +1,5 @@
 """The app's saved choices: whether to show the "Check yourself" questions and whether they're unfolded,
-whether a band report's More detail is open, whether the NanoVNA view is shown, and the USB IDs of serial adapters the person said are their NanoVNA (a clone
+whether a band report's More detail is open, whether the NanoVNA view is shown and its four traces, and the USB IDs of serial adapters the person said are their NanoVNA (a clone
 with a generic chip, such as a CH340).
 
 Kept in settings.json in the folder each system uses for app settings. The file is input like any
@@ -13,7 +13,10 @@ import re
 import sys
 from pathlib import Path
 
-DEFAULTS = {"quiz": True, "detail": False, "quiz_open": False, "nanovna_view": False, "ports": []}
+from matchet.stock_screen import DEFAULT_TRACES, check_traces
+
+DEFAULTS = {"quiz": True, "detail": False, "quiz_open": False, "nanovna_view": False, "ports": [],
+            "traces": [list(t) for t in DEFAULT_TRACES]}
 MAX_PORTS = 8  # remembered USB IDs; ours is one or two
 GENERIC_ST_ID = "0483:5740"  # the NanoVNA's USB ID, which is ST's generic one (tinySAs and more use it)
 MAX_NAME = 64
@@ -47,7 +50,7 @@ def settings_file(platform=sys.platform, env=os.environ, home=Path.home) -> Path
 
 def load(path: Path | None) -> dict:
     """The saved choices, or the defaults for anything missing or odd. None: no file (the defaults)."""
-    settings = {**DEFAULTS, "ports": []}
+    settings = {**DEFAULTS, "ports": [], "traces": [list(t) for t in DEFAULT_TRACES]}
     if path is None:
         return settings
     try:
@@ -64,6 +67,11 @@ def load(path: Path | None) -> dict:
         settings["quiz_open"] = saved["quiz_open"]
     if isinstance(saved, dict) and isinstance(saved.get("nanovna_view"), bool):
         settings["nanovna_view"] = saved["nanovna_view"]
+    if isinstance(saved, dict) and "traces" in saved:
+        try:  # the NanoVNA view's four traces; anything the page couldn't have chosen means the stock four
+            settings["traces"] = [list(t) for t in check_traces(saved["traces"])]
+        except ValueError:
+            pass
     ports = saved.get("ports") if isinstance(saved, dict) else None
     if isinstance(ports, list):  # anything that isn't a USB ID we'd have saved is dropped
         settings["ports"] = [i for i in dict.fromkeys(p for p in ports if isinstance(p, str)) if valid_approval(i)][:MAX_PORTS]

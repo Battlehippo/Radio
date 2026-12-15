@@ -30,7 +30,7 @@ from matchet.scan import MAX_POINTS
 from matchet.feedline import at_antenna, feedline_from
 from matchet.match import match_lines
 from matchet.report import through_coax as through_coax_lines
-from matchet.stock_screen import stock_screen
+from matchet.stock_screen import check_traces, stock_screen
 from matchet.touchstone import MAX_BYTES, read_s1p, write_s1p
 from matchet import settings as saved
 
@@ -123,6 +123,7 @@ class Api:
         self._calibrated_band = None  # finished here (open, short, load): reports skip the reminder to calibrate
         self._calibrated_both = False  # and whether that calibration included isolation and thru
         self._last_sweep = None  # (Hz, S11, S21) per point, from the last sweep with the NanoVNA view on
+        self._marker = 0  # the NanoVNA view's marker on that sweep
         self._coax = None  # the last cable check's CableResult, for See through the coax (memory only)
         self._last_band = None  # (band, readings) of the last band sweep or opened file, for Save sweep
         self._settings_path = settings_path  # None: nothing saved (tests and the self-test)
@@ -317,7 +318,8 @@ class Api:
             return {}
         self._last_sweep = [(r.hz, r.s11, s21) for r, s21 in zip(measured.readings, measured.s21)]
         marker = min(range(len(measured.readings)), key=lambda i: abs(measured.readings[i].hz - measured.target_hz))
-        return {"screen": stock_screen(self._last_sweep, marker)}
+        self._marker = marker
+        return {"screen": stock_screen(self._last_sweep, marker, self._settings["traces"])}
 
     def move_marker(self, index) -> dict:
         """The NanoVNA view with its marker on point `index` of the last sweep; nothing is sent."""
@@ -326,7 +328,9 @@ class Api:
         if self._last_sweep is None:
             return {"ok": False, "error": "Sweep with the NanoVNA view on first"}
         try:
-            return {"ok": True, "screen": stock_screen(self._last_sweep, index)}
+            screen = stock_screen(self._last_sweep, index, self._settings["traces"])
+            self._marker = index
+            return {"ok": True, "screen": screen}
         except ValueError as error:
             return {"ok": False, "error": str(error)}
 
@@ -467,9 +471,11 @@ class Api:
         return self._one_at_a_time(measure)
 
     def settings(self) -> dict:
-        """The saved choices the page shows: {"quiz", "detail", "quiz_open", "nanovna_view"}, each True or False."""
+        """The saved choices the page shows: {"quiz", "detail", "quiz_open", "nanovna_view"}, each True or False,
+        and "traces": the NanoVNA view's four [channel, format]."""
         return {"quiz": self._settings["quiz"], "detail": self._settings["detail"],
-                "quiz_open": self._settings["quiz_open"], "nanovna_view": self._settings["nanovna_view"]}
+                "quiz_open": self._settings["quiz_open"], "nanovna_view": self._settings["nanovna_view"],
+                "traces": [list(t) for t in self._settings["traces"]]}
 
     def set_quiz(self, on) -> dict:
         """Show the "Check yourself" questions or not; remembered for the next launch. Answers
@@ -492,6 +498,23 @@ class Api:
         with self._saving:
             self._settings["nanovna_view"] = on
             return self._save_settings("whether the NanoVNA view is shown")
+
+    def set_traces(self, traces) -> dict:
+        """The NanoVNA view's four traces, each [channel, format] (stock_screen.check_traces); remembered
+        for the next launch. Redraws the last sweep without sweeping: {"ok": True, "screen": the view or
+        None if there's no sweep yet} or {"ok": False, error}, with nothing changed."""
+        if refusal := self._left_page():
+            return refusal
+        try:
+            checked = [list(t) for t in check_traces(traces)]
+        except ValueError as error:
+            return {"ok": False, "error": str(error)}
+        with self._saving:
+            self._settings["traces"] = checked
+            answer = self._save_settings("the NanoVNA view's traces")
+        sweep = self._last_sweep  # a sweep running now may replace it; this one is whole
+        screen = None if sweep is None else stock_screen(sweep, min(self._marker, len(sweep) - 1), checked)
+        return {**answer, "screen": screen}
 
     def set_detail(self, on) -> dict:
         """Open a band report's More detail or not; remembered for the next launch. Answers
