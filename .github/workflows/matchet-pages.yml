@@ -1,0 +1,74 @@
+name: matchet pages
+# Matchet's downloads page and web flasher (matchet/web, docs/plans/web-flasher.md), deployed to GitHub
+# Pages when a Matchet release is PUBLISHED (never from a draft): its download links, and the firmware the
+# flasher installs, checked against the release's SHA256SUMS.txt and its build attestation first.
+on:
+  release:
+    types: [published]
+permissions:
+  contents: read
+concurrency:
+  group: matchet-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    if: startsWith(github.event.release.tag_name, 'matchet-v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      attestations: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          sparse-checkout: matchet/web
+      - name: The release's firmware, checked
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          mkdir fw && cd fw
+          gh release download "$TAG" -p matchet-firmware-H.bin -p matchet-firmware-version.txt -p SHA256SUMS.txt
+          grep ' matchet-firmware-H.bin$' SHA256SUMS.txt | sha256sum -c
+          gh attestation verify matchet-firmware-H.bin -R "$GH_REPO"
+      - name: Put the site together
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          REPO: ${{ github.repository }}
+          URL: ${{ github.event.release.html_url }}
+        run: |
+          mkdir -p site/firmware
+          cp matchet/web/index.html matchet/web/page.js matchet/web/flasher.js matchet/web/site.css site/
+          cp fw/matchet-firmware-H.bin site/firmware/matchet-H.bin
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib
+          tag, repo = os.environ["TAG"], os.environ["REPO"]
+          data = pathlib.Path("fw/matchet-firmware-H.bin").read_bytes()
+          base = f"https://github.com/{repo}/releases/download/{tag}"
+          release = {
+              "version": tag.removeprefix("matchet-v"), "page": os.environ["URL"],
+              "downloads": {"macOS": f"{base}/matchet-macOS.dmg", "Windows": f"{base}/matchet-Windows-Setup.exe",
+                            "Linux": f"{base}/matchet-Linux.tar.gz"},
+              "firmware": {"file": "firmware/matchet-H.bin", "sha256": hashlib.sha256(data).hexdigest(),
+                           "size": len(data),
+                           "version": pathlib.Path("fw/matchet-firmware-version.txt").read_text().strip()},
+          }
+          pathlib.Path("site/release.json").write_text(json.dumps(release, indent=1))
+          print(json.dumps(release, indent=1))
+          PY
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write     # to deploy, this job only
+      id-token: write  # Pages checks where the deploy came from
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
