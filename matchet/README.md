@@ -6,9 +6,9 @@ Matchet reads your NanoVNA over USB and tells you, in plain words, what it measu
 - **Coax:** a cable's length (or velocity factor), what's at the far end, and its loss.
 - **Baluns and ununs:** a transformer's match on each HF band, a choke's choking impedance, and through loss.
 
-Every number comes with a line explaining it, so over time you learn to read the NanoVNA's own screen too. It's an app for macOS, Windows and Linux, plus a command-line tool.
+Every number comes with a line explaining it, so over time you learn to read the NanoVNA's own screen too. It's an app for macOS, Windows and Linux, plus a command-line tool, and [firmware for the NanoVNA-H itself](#matchet-on-the-nanovna-itself) that puts the same help on its own screen.
 
-*The name:* match + ratchet. Getting a good match goes a click at a time: sweep, trim, sweep again, and Matchet tells you how far to turn each time.
+*The name:* match + hatchet. You get a good match by trimming: sweep, cut a little, sweep again, and Matchet tells you how much to cut each time.
 
 ## Works with
 
@@ -46,7 +46,8 @@ With the GitHub CLI, `gh attestation verify <file> -R Battlehippo/Radio` also pr
 
 - **Never connect a radio to the NanoVNA.** Its ports handle milliwatts; a transmitter's output can destroy it.
 - **The NanoVNA transmits a tiny signal while it sweeps.** Into an antenna, that's on the air. Any range may be swept. The presets are the amateur bands plus common services (LoRa 915, airband, ADS-B, marine VHF, NOAA weather, CB, MURS, GMRS/FRS, FM broadcast). A sweep that touches a restricted band (47 CFR 15.205(a)) prints a notice to keep it brief; it isn't refused. Cable and balun tests sweep far outside the bands, so Matchet refuses to run them until you confirm no antenna is connected.
-- **Your NanoVNA's settings are put back** after every sweep. Matchet never saves to or erases the NanoVNA's memory. A calibration from the app lasts only until you switch the NanoVNA off.
+- **Your NanoVNA's settings are put back** after every sweep. Sweeping never saves to or erases the NanoVNA's memory, and a calibration from the app lasts only until you switch the NanoVNA off.
+- **Only the Firmware tab (and `matchet flash`) writes to the NanoVNA,** and only when you press Install or Restore. It first copies the whole memory to a backup file on your computer, and it never writes the part that holds your saved calibrations.
 
 ## Using the app
 
@@ -54,10 +55,13 @@ Plug in the NanoVNA. The header says **NanoVNA connected** when Matchet has foun
 
 | Tab | What it does |
 |---|---|
-| **Antenna** | Choose a band (or type a target frequency, such as `146.52`) and press **Sweep**. Fill in **Antenna length** if you know it, so the trim in inches is from your antenna rather than an estimate. Set **Antenna type** (dipole, end-fed half-wave with its main band, quarter-wave vertical, or fixed) for advice that fits it and an estimate of where it should be resonant. **NanoVNA calibrated for** says what the NanoVNA is calibrated for (it can't report that itself; the Calibrate tab fills it in), so a band outside it is reported as not calibrated. If the NanoVNA is disconnected, it goes back to Not set: switched back on, the NanoVNA uses its saved calibration. You get a short report of what to do (trim, tuner need, the 2:1 and 3:1 ranges), an SWR plot with those ranges shaded, and a Smith chart. The explanations are under **More detail**, which stays open if you leave it open. **Live (repeat)** sweeps again and again while you trim. Tick **More than one band** (or press **All HF**) to sweep several bands in one run, with a summary of each band's best match and tuner need first; **Stop** finishes the band being swept. |
+| **Antenna** | Choose a band (or type a target frequency, such as `146.52`) and press **Sweep**. Fill in **Antenna length** if you know it, so the trim in inches is from your antenna rather than an estimate. Set **Antenna type** (dipole, end-fed half-wave with its main band, quarter-wave vertical, or fixed) for advice that fits it and an estimate of where it should be resonant. **NanoVNA calibrated for** says what the NanoVNA is calibrated for (it can't report that itself; the Calibrate tab fills it in), so a band outside it is reported as not calibrated. If the NanoVNA is disconnected, it goes back to Not set: switched back on, the NanoVNA uses its saved calibration. You get a short report of what to do (trim, tuner need, the 2:1 and 3:1 ranges), an SWR plot with those ranges shaded, and a Smith chart. The explanations are under **More detail**, which stays open if you leave it open. **Live (repeat)** sweeps again and again while you trim. Tick **More than one band** (or press **All HF**) to sweep several bands in one run, with a summary of each band's best match and tuner need first; **Stop** finishes the band being swept. Where the SWR is too high, the report suggests a **matching network** (a coil and a capacitor) that would bring it down at your frequency. After a cable check of the antenna's coax, **See through the coax** takes the cable out of the readings, so you see the antenna itself. **Save file…** keeps a sweep as a Touchstone `.s1p` file (what other NanoVNA software opens), and **Open file…** reads one back for the same report. |
 | **Cable** | Remove the antenna, leave the cable's far end open or shorted, tick **No antenna connected**, and give the velocity factor (to get the length) or the length (to get the velocity factor). **Coax type** fills in a typical velocity factor (RG-316, RG-58, RG-8X, RG-213, LMR-400); type your cable's own value from its data sheet if you have it. The report and plot also show where along the cable the signal echoes back (distance-to-fault): a bad connector or damage partway along shows as an echo before the far end. With the 50-ohm load on the far end and the velocity factor given, any echo is a fault. |
 | **Balun** | Test a transformer with a resistor of 50 × its ratio on the output, a choke's impedance, or through loss. The tab shows the wiring for each test. |
 | **Calibrate** | Walks you through open, short and load (and optionally isolation and thru for two-port tests) for the band you'll measure, using the kit that came with the NanoVNA. |
+| **Firmware** | Installs firmware on a 2.8" NanoVNA-H: Matchet's own, or a [NanoVNA-D](https://github.com/DiSlord/NanoVNA-D/releases) build for the H (it refuses a file that doesn't name the H's chip, including the 4" H4's). Put the NanoVNA in DFU mode (the steps are on the tab), **Choose file…**, then paste the release's SHA-256 or tick **I know where this file came from**, and press **Install**. It backs up the whole memory first (to Documents/Matchet/NanoVNA backups), keeps your calibrations, checks what it wrote, and shows the version the NanoVNA reports afterwards. **Backup only** and **Restore a backup…** do just that; if an install fails, **Restore this backup** puts back what was there. The NanoVNA's own installer is in a part of its memory that's never written, so a failed install can always be tried again. |
+
+**Show NanoVNA screen** (on the Antenna tab) draws what the NanoVNA's own screen would show for the last sweep, with **NanoVNA traces** to pick the four traces as on the NanoVNA (SWR, Smith, phase, R, X and the rest), so you can learn to read it.
 
 Under each Antenna or Cable result, **Check yourself** asks a few questions about *your* reading, such as which way to trim or how much power comes back. You can turn it off with the checkbox under the controls.
 
@@ -82,6 +86,9 @@ matchet cable --no-antenna --vf 0.66 --out plots  # echo plot (distance-to-fault
 matchet balun --no-antenna --ratio 49:1       # 49:1 unun with a 2450-ohm resistor on the output
 matchet balun --no-antenna --choke            # current balun's choking impedance
 matchet balun --no-antenna --loss direct      # through loss of one item (or back-to-back for a pair)
+matchet flash firmware.bin --sha256 HEX       # install firmware (NanoVNA in DFU mode), backing up first
+matchet flash --backup-only                   # only save a backup of the NanoVNA's memory
+matchet flash --restore BACKUP.bin            # put a backup back
 ```
 
 Options: `--points 2-101` (default 101), `--port /dev/cu.usbmodem4001` or `--port COM3` if it can't find the NanoVNA, and `--out FOLDER` for the SVG plots (default `output/`). Bands: 160m, 80m, 40m, 30m, 20m, 17m, 15m, 12m, 10m, 6m, 2m, 1.25m, 70cm, 33cm, 23cm. Exit code `0` means it measured; `2` means an error, explained in one line.
@@ -98,6 +105,20 @@ Across the band: 7.000 MHz SWR 1.81 | 7.150 MHz SWR 3.03 | 7.300 MHz SWR 10.52
 ```
 
 The answer comes first. Indented lines explain the line above them.
+
+## Matchet on the NanoVNA itself
+
+Matchet also comes as firmware for the **2.8" NanoVNA-H**, so the NanoVNA explains itself with no computer. It's built on [NanoVNA-D](https://github.com/DiSlord/NanoVNA-D) (GPL), in [Battlehippo/NanoVNA-D](https://github.com/Battlehippo/NanoVNA-D/tree/matchet-1.2.46), branch `matchet-1.2.46`, folder `matchet/`. Install it from the app's **Firmware** tab, which keeps a backup of what was there.
+
+- **Home:** Bands, Check all bands, Test transformer, Cable check, **SWR chart** and **Smith chart**, and the battery level (as NanoVNA-D reads it).
+- **Bands:** pick a band for Tune (the best SWR, big, and which way to trim), its SWR chart or its Smith chart (with how much to trim for a dipole, vertical or end-fed), or Calibrate (open, short and load, saved to a slot for that band).
+- **Check all bands:** sweeps every HF (or VHF/UHF) band in turn and lists each band's best SWR and which way it's off.
+- **Test transformer** and **Cable check:** the app's transformer and cable tests, on the NanoVNA.
+- **SWR chart and Smith chart from Home:** any range from 600 Hz to 2.7 GHz (Start, Stop and Step), like the NanoVNA's own charts, with a cursor showing the frequency, SWR and R + jX.
+- Use the jog switch or the touch screen; hold the jog tilted to keep moving. Sweeps that touch a restricted band (47 CFR 15.205) say so, and nothing is refused.
+- NanoVNA-D's USB commands stay, so computer software can still connect. Checked with the Matchet app (it finds the NanoVNA and reads its version); other programs such as NanoVNA-Saver aren't checked yet.
+
+There's no download yet: that repository's GitHub Actions build and check it on every change, and the screens are tested in a simulator (see its `matchet/` folder), but the file isn't published. To go back, install a stock NanoVNA-D release, or restore your backup, from the same tab.
 
 ## Reading a NanoVNA: the short version
 

@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <!-- Matchet's icon (match + ratchet): an SWR trace that steps down into the dip a click at a
-       time, the way you sweep, trim and sweep again, then climbs out smoothly. The orange dot is
-       the match. Three bold steps, no graticule, so it still reads at 16 px. Rendered to the app
+  <!-- Matchet's icon (match + hatchet): an SWR trace that steps down into the dip a trim at a
+       time, the way you sweep, cut and sweep again, then climbs out smoothly. The orange dot is
+       the match. (Hatchet versions were tried 2026-12-15; the user kept this one.) Three bold steps, no graticule, so it still reads at 16 px. Rendered to the app
        icons by packaging/make_icons.py. -->
   <defs>
     <linearGradient id="screen" x1="0" y1="0" x2="0" y2="1">
