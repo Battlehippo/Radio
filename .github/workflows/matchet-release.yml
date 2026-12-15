@@ -29,6 +29,58 @@ jobs:
     needs: check-tag
     uses: ./.github/workflows/matchet-app.yml  # the same builds and self-tests as every push
 
+  firmware:
+    # Matchet's firmware for the 2.8" NanoVNA-H, built from the fork commit matchet/firmware-commit.txt
+    # pins, with the fork's own pinned compiler: published with the app, and what the web flasher installs.
+    needs: check-tag
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: matchet/firmware-commit.txt
+      - name: Read the pinned firmware commit
+        id: pin
+        run: |
+          commit=$(grep -v '^#' matchet/firmware-commit.txt | tr -d '[:space:]')
+          [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::firmware-commit.txt needs a full commit hash"; exit 1; }
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          repository: jmringle/NanoVNA-D
+          ref: ${{ steps.pin.outputs.commit }}
+          path: fork
+          fetch-depth: 0  # the Makefile names the build from `git describe --tags`
+      - name: ARM compiler (Arm GNU Toolchain 8-2018-q4, pinned, as the fork's CI)
+        run: |
+          curl -fsSL -o gcc.tar.bz2 https://developer.arm.com/-/media/Files/downloads/gnu-rm/8-2018q4/gcc-arm-none-eabi-8-2018-q4-major-linux.tar.bz2
+          echo "fb31fbdfe08406ece43eef5df623c0b2deb8b53e405e2c878300f7a1f303ee52  gcc.tar.bz2" | sha256sum -c
+          tar xjf gcc.tar.bz2 -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/gcc-arm-none-eabi-8-2018-q4-major/bin" >> "$GITHUB_PATH"
+      - name: Build Matchet's firmware
+        working-directory: fork
+        run: make TARGET=F072 MATCHET_UI=1 BUILDDIR=build-matchet -j"$(nproc)"
+        env:
+          SOURCE_DATE_EPOCH: "1755463033"
+      - name: It fits the program area and is for the 2.8" H
+        working-directory: fork/build-matchet
+        env:
+          COMMIT: ${{ steps.pin.outputs.commit }}  # through env, as every value here
+        run: |
+          size=$(stat -c %s H.bin)
+          [ "$size" -le 98304 ] || { echo "::error::H.bin is $size bytes, over the 96 KB program area"; exit 1; }
+          grep -q "STM32F072" H.bin || { echo "::error::H.bin doesn't name the STM32F072"; exit 1; }
+          if grep -q "STM32F303" H.bin; then echo "::error::H.bin names the H4's STM32F303"; exit 1; fi
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp H.bin "$GITHUB_WORKSPACE/out/matchet-firmware-H.bin"
+          cd "$GITHUB_WORKSPACE/out" && sha256sum matchet-firmware-H.bin > matchet-firmware-H.bin.sha256
+          cat matchet-firmware-H.bin.sha256
+          echo "$COMMIT" > matchet-firmware-commit.txt
+          (cd "$GITHUB_WORKSPACE/fork" && git describe --tags) > matchet-firmware-version.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: matchet-firmware
+          path: out/*
+
   windows-download-check:
     # The Windows installer, used the way a person does (marked as downloaded, then installed): no
     # installed file may carry the mark, and the app must start with no Unblock, or no draft is made.
@@ -39,7 +91,7 @@ jobs:
       artifact: matchet-Windows
 
   release:
-    needs: [build, windows-download-check]
+    needs: [build, firmware, windows-download-check]
     runs-on: ubuntu-24.04
     permissions:
       contents: write  # only this job, only to create the draft release
@@ -58,7 +110,7 @@ jobs:
         working-directory: dist
         run: |
           ls -l
-          test "$(ls *.sha256 | wc -l)" -eq 3 || { echo "::error::expected 3 builds"; exit 1; }
+          test "$(ls *.sha256 | wc -l)" -eq 4 || { echo "::error::expected 3 builds and the firmware"; exit 1; }
           sha256sum -c *.sha256
           cat *.sha256 > SHA256SUMS.txt
           sha256sum -c SHA256SUMS.txt
@@ -72,6 +124,7 @@ jobs:
             dist/matchet-macOS.dmg
             dist/matchet-Windows-Setup.exe
             dist/matchet-Linux.tar.gz
+            dist/matchet-firmware-H.bin
       - name: Create the draft release
         working-directory: dist
         env:
@@ -109,9 +162,15 @@ jobs:
             - Windows: `Get-FileHash <file>`
           - **Built here by GitHub Actions from this tag:** `gh attestation verify <file> -R REPO_NAME`
 
+          ## Firmware for the 2.8" NanoVNA-H (at your own risk)
+
+          `matchet-firmware-H.bin` is Matchet's firmware, unofficial and with no warranty (GPL-3.0), built from jmringle/NanoVNA-D commit FIRMWARE_COMMIT. Install it with the app's Firmware tab, which backs up the NanoVNA first, or from the web flasher on Matchet's page once this release is published. Only for the 2.8" NanoVNA-H, never the 4" H4.
+
           The app is the `matchet-` files above. The Source code links are GitHub's automatic snapshot of the whole Radio repository; you don't need them to use Matchet.
           EOF
           sed -i "s|REPO_NAME|$GH_REPO|" ../release-notes.md
+          sed -i "s|FIRMWARE_COMMIT|$(cat matchet-firmware-commit.txt)|" ../release-notes.md
           gh release create "$TAG" --verify-tag --draft $prerelease --title "matchet $version" \
             --notes-file ../release-notes.md \
-            matchet-macOS.dmg matchet-Windows-Setup.exe matchet-Linux.tar.gz SHA256SUMS.txt
+            matchet-macOS.dmg matchet-Windows-Setup.exe matchet-Linux.tar.gz matchet-firmware-H.bin \
+            matchet-firmware-version.txt SHA256SUMS.txt

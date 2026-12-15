@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Only this site's own files (docs/plans/web-flasher.md criterion 8); blob: for the backup download. -->
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Matchet: NanoVNA explainer and firmware</title>
+<link rel="stylesheet" href="site.css">
+<script type="module" src="page.js"></script>
+</head>
+<body>
+<header>
+  <h1>Matchet</h1>
+  <p>A NanoVNA explainer for hams: plug in a NanoVNA, pick a band, and it tells you what the antenna is
+    doing and what to trim. An app for macOS, Windows and Linux, and firmware for the 2.8" NanoVNA-H.</p>
+</header>
+
+<main>
+<section aria-labelledby="downloads-title">
+  <h2 id="downloads-title">Download the app</h2>
+  <p id="release">Latest release: <span id="version">…</span></p>
+  <ul id="downloads">
+    <li><a id="dl-macOS" href="https://github.com/jmringle/Radio/releases">macOS (Apple Silicon)</a></li>
+    <li><a id="dl-Windows" href="https://github.com/jmringle/Radio/releases">Windows</a></li>
+    <li><a id="dl-Linux" href="https://github.com/jmringle/Radio/releases">Linux</a></li>
+  </ul>
+  <p class="small">Checksums, build attestations and install notes are on the
+    <a id="release-page" href="https://github.com/jmringle/Radio/releases">release page</a>.</p>
+</section>
+
+<section aria-labelledby="flash-title">
+  <h2 id="flash-title">Install Matchet firmware on a 2.8" NanoVNA-H</h2>
+  <p>Firmware <span id="fw-version">…</span>, SHA-256 <code id="fw-sha">…</code></p>
+
+  <p id="no-webusb" class="refused" hidden>This browser can't talk to USB devices (WebUSB). Use Chrome or Edge
+    on a computer, or install with the Matchet app's Firmware tab. Firefox and Safari don't have WebUSB.</p>
+
+  <div id="flasher">
+    <div id="risks" role="note" aria-labelledby="risks-title">
+      <h3 id="risks-title">Read this first: you do this at your own risk</h3>
+      <ul>
+        <li><strong>Unofficial firmware.</strong> Matchet's firmware is a modified NanoVNA-D. It isn't from your
+          NanoVNA's maker or from NanoVNA-D's author, and neither supports it.</li>
+        <li><strong>No warranty.</strong> It's provided as is, with no warranty of any kind, under the GNU GPL
+          version 3 (sections 15 and 16): as far as the law allows, no one who made or published it is liable
+          for any damage or loss from using it. Installing it may void your NanoVNA maker's warranty.</li>
+        <li><strong>It can stop your NanoVNA from starting</strong>, or lose its settings and calibration, if
+          anything goes wrong. Getting it back (the backup and DFU mode, below) is up to you.</li>
+        <li><strong>Only the 2.8" NanoVNA-H</strong> (STM32F072 chip). Never the 4" NanoVNA-H4, a NanoVNA-F, a
+          SAA2, or any other device. The page checks, but you're the last check.</li>
+        <li><strong>Don't unplug it, switch it off or let the battery run down</strong> until the page says it's
+          done. Charge it first and use a direct USB cable, not a hub.</li>
+        <li><strong>Keep the backup file.</strong> It's the only copy of this unit's calibration and its
+          original firmware.</li>
+        <li><strong>Never connect a radio's output to the NanoVNA:</strong> its ports take milliwatts.</li>
+      </ul>
+      <label><input type="checkbox" id="accept"> I have read this and install at my own risk.</label>
+    </div>
+
+    <h3>1. Put the NanoVNA in DFU mode</h3>
+    <p>Connect it to this computer by USB. Then:</p>
+    <ul>
+      <li>Running Matchet's firmware: <strong>Settings</strong>, then <strong>Firmware update</strong>, then
+        <strong>Enter</strong>.</li>
+      <li>Any other firmware: switch it off, hold the jog switch in, switch it on, then let go. (Not from its
+        menu: on the 2.8" H that can hang it.)</li>
+    </ul>
+    <p>The screen goes white: that's DFU mode. On Windows it may need the WinUSB driver first.</p>
+
+    <h3>2. Connect and back up</h3>
+    <p>Pick <strong>STM32 BOOTLOADER</strong> in the browser's list. The page checks it's a 2.8" NanoVNA-H
+      running NanoVNA firmware, reads all of its memory and saves it as a file. Nothing is written.</p>
+    <button type="button" id="connect" disabled>Connect and back up</button>
+    <p id="backup" hidden>Backup: <a id="backup-link" href="#">save again</a>, SHA-256
+      <code id="backup-sha"></code></p>
+    <label id="saved-row" hidden><input type="checkbox" id="saved"> I have the backup file saved.</label>
+
+    <h3>3. Install</h3>
+    <button type="button" id="install" disabled>Install firmware</button>
+
+    <progress id="progress" max="1" value="0" hidden></progress>
+    <p id="status" role="status" aria-live="polite"></p>
+    <p id="error" role="alert"></p>
+  </div>
+</section>
+</main>
+
+<footer>
+  <p class="small">Matchet is open source: the app is in <a href="https://github.com/jmringle/Radio">jmringle/Radio</a>
+    and the firmware in <a href="https://github.com/jmringle/NanoVNA-D">jmringle/NanoVNA-D</a> (GPL-3.0, based on
+    DiSlord's NanoVNA-D).</p>
+</footer>
+</body>
+</html>
