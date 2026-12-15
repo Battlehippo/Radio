@@ -142,3 +142,58 @@ def test_another_page_cant_turn_the_nanovna_view_on(tmp_path):
     api._current_url = lambda: "http://127.0.0.1:8000/evil.html"
     assert "Only Matchet's own page" in api.set_nanovna_view(True)["error"]
     assert not path.exists()
+
+
+# --- Trace choices (docs/plans/desktop-tools.md, part D) -------------------------------------------------
+
+SWR_ONLY = [["S11", "SWR"], ["S11", "OFF"], ["S11", "OFF"], ["S11", "OFF"]]
+
+
+def test_changing_the_traces_redraws_the_last_sweep_without_sweeping(tmp_path):
+    link, nano = view_40m()
+    api = Api(connect=lambda port: nano, settings_path=tmp_path / "settings.json")
+    api.sweep("40m", "", 101, nanovna_view=True)
+    api.move_marker(51)
+    written = list(link.written)
+    answer = api.set_traces(SWR_ONLY)
+    assert answer["ok"] is True and link.written == written                         # nothing sent
+    assert [t["label"] for t in answer["screen"]["traces"]] == ["S11 SWR 250m/ 1.000"]  # at 7.153, the dip
+    assert answer["screen"]["marker"] == "M1: 7.153 000 MHz"                          # the marker stays put
+    assert answer["screen"]["smith_grid"] is False
+
+
+def test_the_traces_are_remembered_and_used_by_the_next_launch(tmp_path):
+    path = tmp_path / "settings.json"
+    assert Api(connect=None, settings_path=path).set_traces(SWR_ONLY) == {"ok": True, "screen": None}
+    _, nano = view_40m()
+    later = Api(connect=lambda port: nano, settings_path=path)
+    assert later.settings()["traces"] == SWR_ONLY
+    screen = later.sweep("40m", "", 101, nanovna_view=True)["screen"]
+    assert [t["label"][:7] for t in screen["traces"]] == ["S11 SWR"]
+    assert [t["label"][:7] for t in later.move_marker(3)["screen"]["traces"]] == ["S11 SWR"]
+
+
+def test_a_refused_trace_choice_changes_nothing(tmp_path):
+    path = tmp_path / "settings.json"
+    api = Api(connect=None, settings_path=path)
+    answer = api.set_traces([["S21", "SWR"], ["S11", "OFF"], ["S11", "OFF"], ["S11", "OFF"]])
+    assert answer["ok"] is False and "S21 can't show SWR" in answer["error"]
+    assert api.settings()["traces"] == [list(t) for t in DEFAULT]
+    assert not path.exists()
+
+
+def test_an_odd_saved_trace_choice_means_the_stock_four(tmp_path):
+    path = tmp_path / "settings.json"
+    for odd in ('[["S21", "SWR"], ["S11", "OFF"], ["S11", "OFF"], ["S11", "OFF"]]', '"LOGMAG"', '[]', 'null'):
+        path.write_text('{"traces": ' + odd + '}')
+        assert Api(connect=None, settings_path=path).settings()["traces"] == [list(t) for t in DEFAULT]
+
+
+def test_a_foreign_page_cant_change_the_traces(tmp_path):
+    api = Api(connect=None, settings_path=tmp_path / "settings.json")
+    api._current_url = lambda: "http://127.0.0.1:8000/evil.html"
+    assert api.set_traces(SWR_ONLY)["ok"] is False
+    assert not (tmp_path / "settings.json").exists()
+
+
+from matchet.stock_screen import DEFAULT_TRACES as DEFAULT  # noqa: E402

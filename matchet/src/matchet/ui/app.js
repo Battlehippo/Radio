@@ -66,6 +66,7 @@ function ready() {
     $("quiz-on").disabled = false;
     $("nanovna-view").checked = settings.nanovna_view === true;
     $("nanovna-view").disabled = false;
+    showTraces(settings.traces);
   });
   checkConnection();
   setInterval(checkConnection, CHECK_EVERY_MS);
@@ -296,8 +297,10 @@ function showScreen(screen) {
   plot.append(svg("rect", { class: "stock-screen", x: -PLOT_X, y: 0, width: 320, height: 240 }));
   for (let row = 0; row <= 8; row++) plot.append(svg("line", { class: "stock-grid", x1: 0, x2: 300, y1: row * 29, y2: row * 29 }));
   for (const x of screen.grid_x) plot.append(svg("line", { class: "stock-grid", x1: x, x2: x, y1: 0, y2: 232 }));
-  plot.append(svg("circle", { class: "stock-grid", cx: 150, cy: 116, r: 116 }));  // the Smith chart's edge
-  plot.append(svg("circle", { class: "stock-grid", cx: 208, cy: 116, r: 58 }));   // R = 50 ohms
+  if (screen.smith_grid === true) {  // the NanoVNA draws it only with a SMITH trace on
+    plot.append(svg("circle", { class: "stock-grid", cx: 150, cy: 116, r: 116 }));  // the Smith chart's edge
+    plot.append(svg("circle", { class: "stock-grid", cx: 208, cy: 116, r: 58 }));   // R = 50 ohms
+  }
   for (const trace of screen.traces) {
     const line = svg("polyline", { class: "stock-trace", points: trace.points.map(([x, y]) => `${x},${y}`).join(" ") });
     line.style.stroke = color(trace.color);  // the element's own style: the page's plot rules can't override it
@@ -308,8 +311,8 @@ function showScreen(screen) {
     label.style.fill = color(trace.color);
     plot.append(label);
   });
-  const [mx, my] = screen.traces[0].points[screen.marker_index] || [0, 0];  // the marker, on trace 1 as the NanoVNA draws it
-  plot.append(svg("path", { class: "stock-marker", d: `M${mx},${my} l-4,-8 h8 z` }));
+  const marked = screen.traces[0]?.points[screen.marker_index];  // the marker, on the first trace shown
+  if (marked) plot.append(svg("path", { class: "stock-marker", d: `M${marked[0]},${marked[1]} l-4,-8 h8 z` }));
   plot.append(svg("text", { x: 176, y: 32, class: "stock-text" }, screen.marker));
   plot.append(svg("text", { x: 0, y: 239, class: "stock-text small" }, screen.start));
   plot.append(svg("text", { x: 300, y: 239, class: "stock-text small end" }, screen.stop));
@@ -402,6 +405,7 @@ $("detail").addEventListener("toggle", async () => {
 
 $("nanovna-view").addEventListener("change", async () => {
   showScreen(lastScreen);  // shown or hidden at once; no new sweep
+  $("traces").hidden = !$("nanovna-view").checked;
   try {
     const answer = await window.pywebview.api.set_nanovna_view($("nanovna-view").checked);
     if (!answer.ok) $("error").textContent = answer.error;
@@ -703,3 +707,52 @@ $("save-sweep").addEventListener("click", async () => {
   }
   $("save-sweep").disabled = !haveSweep;
 });
+
+// --- the NanoVNA view's four traces: channel and format, as its DISPLAY menu. Python checks the choice
+// too (stock_screen.check_traces); this list only builds the menus. ---
+const TRACE_FORMATS = ["LOGMAG", "PHASE", "SMITH", "SWR", "LINEAR", "REAL", "IMAG", "R", "X", "|Z|", "OFF"];
+const S21_FORMATS = ["LOGMAG", "PHASE", "SMITH", "LINEAR", "REAL", "IMAG", "OFF"];  // the rest are worked from S11
+const STOCK_TRACES = [["S11", "LOGMAG"], ["S21", "LOGMAG"], ["S11", "SMITH"], ["S21", "PHASE"]];
+
+function showTraces(saved) {
+  const traces = Array.isArray(saved) && saved.length === 4 ? saved : STOCK_TRACES;
+  const rows = traces.map(([channel, format], i) => {
+    const row = document.createElement("div");
+    const name = document.createElement("span");
+    name.textContent = `Trace ${i + 1}`;
+    const pick = (label, values, value) => {
+      const select = document.createElement("select");
+      select.setAttribute("aria-label", `Trace ${i + 1} ${label}`);
+      select.dataset.trace = String(i);
+      for (const v of values) select.append(new Option(v, v));  // text, never markup
+      select.value = values.includes(value) ? value : values[0];
+      select.addEventListener("change", traceChanged);
+      return select;
+    };
+    row.append(name, pick("channel", ["S11", "S21"], channel), pick("format", TRACE_FORMATS, format));
+    return row;
+  });
+  const legend = $("traces").querySelector("legend");
+  $("traces").replaceChildren(legend, ...rows);
+  for (const row of rows) allowFormats(row);
+  $("traces").hidden = !$("nanovna-view").checked;
+}
+
+// S21 can't show SWR, R, X or |Z|: those options are off, and a format S21 can't show becomes LOGMAG.
+function allowFormats(row) {
+  const [channel, format] = row.querySelectorAll("select");
+  for (const option of format.options) option.disabled = channel.value === "S21" && !S21_FORMATS.includes(option.value);
+  if (format.selectedOptions[0]?.disabled) format.value = "LOGMAG";
+}
+
+async function traceChanged(event) {
+  allowFormats(event.target.parentElement);
+  const traces = [...$("traces").querySelectorAll("div")].map((row) => [...row.querySelectorAll("select")].map((s) => s.value));
+  try {
+    const answer = await window.pywebview.api.set_traces(traces);
+    if (answer.screen) showScreen(answer.screen);  // redrawn from the last sweep; nothing is swept
+    $("error").textContent = answer.ok ? "" : answer.error;
+  } catch (error) {
+    $("error").textContent = `Couldn't reach matchet's Python side: ${error}`;
+  }
+}
