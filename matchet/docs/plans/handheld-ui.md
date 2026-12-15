@@ -257,6 +257,54 @@ shows frequency, SWR and R + jX.
    line, a restricted range), both charts with the cursor line. The band charts are unchanged (their
    tests stay as they are).
 
+## Settings: touch calibration and firmware update mode (user 2026-12-15)
+
+Brightness was offered, then dropped: NanoVNA-D enables it only on the 4" H4 (nanovna.h, `__LCD_BRIGHTNESS__`
+for the F303); the 2.8" H's backlight has no control.
+
+1. **Home's last button is Settings,** below Smith chart (Bands, then Settings, without sweeps). Seven
+   buttons fit without scrolling and stay at least 30 px tall. Without either NanoVNA function there's no
+   Settings button.
+2. **Settings:** Touch calibration, Firmware update, Back (focus on the first). Back returns to Home on
+   Settings.
+3. **Touch calibration:** NanoVNA-D's own two crosses (the firmware's `touchcal` code), then the result is
+   saved to the settings area, as NanoVNA-D's Config, Save does (never the calibration slots or the
+   program). It comes back to Settings. The jog works whatever the touch does, so a bad calibration is
+   fixed by running it again with the jog.
+4. **Firmware update asks first:** a screen saying what happens (the NanoVNA waits for the Matchet app's
+   Firmware tab; power off and on to leave) with Back (focused) and
+   Enter. Only Enter calls the DFU entry; Back, a tap elsewhere, or left/right never do.
+5. **Failure behavior:** with the touch panel dead, Settings and both actions still work with the jog;
+   a function the firmware doesn't give (NULL) hides its button.
+6. Simulator paths: Home with seven buttons, Settings, the DFU question with each button lit.
+
+## The SD card: left out unless asked for (user 2026-12-15)
+
+"Maximize space on the device and not have to use the SD card slot unless the user wants to." Code takes
+flash whether it runs or not, so Matchet's build leaves NanoVNA-D's SD card support (FatFs, screenshots
+and firmware dumps to the card, config.ini at power-on, the sd_* USB commands) out; `MATCHET_SD=1` puts it
+back. Measured 2026-12-15: 86,692 bytes without it (11,612 free), 94,672 with it (3,632 free, the same
+bytes as before the switch). The stock build (no MATCHET_UI) is unchanged. CI builds both Matchet ways.
+This answers the Open question under "Making room".
+
+## 2:1 bandwidth on the SWR graph (user 2026-12-15)
+
+1. **The span:** around the best SWR point, the points next to it that read 2.0 or less, and between the
+   last one and the next point over 2.0 the frequency where a straight line between them crosses 2.0.
+   No 2:1 span when the best SWR is over 2.0 or there's no reading. A point that isn't a reading ends the
+   span there, as the sweep's end does.
+2. **On the graph:** a green bar under the graph (between its bottom line and the edge labels) from one end
+   of the span to the other, cropped to the graph. Redrawn only when it moves (no flash; an update ends
+   up as a full redraw, tested).
+3. **In words,** centered between the edge labels: "2:1 288 kHz" (kHz under 1 MHz, else MHz to 3 places).
+   A span that reaches the sweep's end (or a bad point) gets a "+" ("2:1 288+ kHz"): it's at least that.
+   A band chart whose span covers the whole band says "2:1 whole band". When the words don't fit between
+   the edge labels (a long Home range), only the bar.
+4. **Only the SWR graph:** the Smith chart doesn't show it (no frequency axis).
+5. Expected values: worked out by hand for synthetic sweeps (a V with known crossings, flat under 2,
+   over 2 everywhere, a bad point inside the span, the span at the sweep's ends).
+6. Simulator paths: band chart with a span, with the whole band, none; Home chart with a span.
+
 ## Cable check: acceptance criteria (user 2026-12-14: coax list only; distance to fault after)
 
 The app's check (cable.py, cable_report): with the far end open or shorted, a line fitted to the echo's
@@ -361,5 +409,5 @@ before every write, so a restore is always possible once in DFU mode.
 
 ### Open
 
-- **(user)** NanoVNA-D's SD card support (FatFs, file browser, screenshots to SD): removing it would save more
-  flash, but calibrations don't need it. Keep it for now, decide once step 1 has the numbers.
+- **(user, decided 2026-12-15)** NanoVNA-D's SD card support: left out of Matchet's build unless built with
+  `MATCHET_SD=1` (see "The SD card: left out unless asked for").
