@@ -606,7 +606,7 @@ _PROBE = """
 document.getElementById('tab-cable').click();
 const box = document.getElementById('no-antenna');
 box.checked = true; box.dispatchEvent(new Event('change'));
-({bands: document.getElementById('band').options.length,
+({bands: document.querySelectorAll('#quick button').length,  // the band buttons, made from Python's presets
   disabled: document.getElementById('sweep').disabled,
   live: document.getElementById('live').disabled,
   connection: document.getElementById('connection').textContent,

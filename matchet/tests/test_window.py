@@ -18,6 +18,8 @@ import time
 
 import pytest
 
+from matchet.presets import PRESETS
+
 pytestmark = pytest.mark.skipif(os.environ.get("MATCHET_WINDOW") != "1",
                                 reason="set MATCHET_WINDOW=1 to open the real window (needs requirements-app.txt)")
 
@@ -28,7 +30,7 @@ def test_the_window_reaches_python():
                           capture_output=True, text=True, timeout=60)
     last = done.stdout.strip().splitlines()[-1] if done.stdout.strip() else done.stderr
     assert last.startswith("{"), last
-    assert json.loads(last) == {"bands": 16,  # "Choose a band" + 15 bands
+    assert json.loads(last) == {"bands": len(PRESETS),  # one band button per preset
                                 "disabled": False, "live": False,
                                 "connection": "No NanoVNA found. Is it plugged in and switched on?",  # no ports given
                                 "cable": False,  # Check cable enabled: the box is ticked and Python is reachable
