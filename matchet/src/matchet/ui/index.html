@@ -57,6 +57,9 @@
         <option value="efhw">End-fed half-wave</option><option value="vertical">Vertical (quarter-wave)</option>
         <option value="fixed">Fixed (can't be trimmed)</option></select>
       <span id="main-band-field" hidden><label for="main-band">Main band</label> <select id="main-band"></select></span>
+      <!-- Takes the last cable check's coax out of the readings (feedline.py); off until a usable check is in. -->
+      <label><input id="through-coax" type="checkbox" disabled> See through the coax</label>
+      <span id="coax-note" class="note" role="status">Needs a cable check first (Cable tool, far end open)</span>
       <!-- The NanoVNA can't report its calibration's range, so the person says it; the Calibrate tab fills it in. -->
       <label for="calibrated-for">NanoVNA calibrated for</label> <select id="calibrated-for"></select>
       <span id="cal-for-note" class="note" role="status"></span>

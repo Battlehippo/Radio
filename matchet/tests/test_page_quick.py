@@ -6,7 +6,7 @@ Playwright notes: a group of buttons is found by its role and name, as a screen 
 """
 
 from playwright.sync_api import Page, expect
-from test_page import app  # noqa: F401  (the fixture: the page with the fake Python, no console errors)
+from test_page import app, cable_tab  # noqa: F401  (the fixture: the page with the fake Python, no console errors)
 
 
 def test_a_quick_selection_sweeps_its_preset(app: Page):  # noqa: F811
@@ -132,3 +132,39 @@ def test_in_the_tools_column_each_label_sits_left_of_its_field(app: Page):  # no
         assert label["x"] + label["width"] <= field["x"], name                     # left of it
         middle = lambda box: box["y"] + box["height"] / 2                          # noqa: E731
         assert abs(middle(label) - middle(field)) < 6, name                         # on its row
+
+
+# --- See through the coax (docs/plans/desktop-tools.md, part A) ---------------------------------------------
+
+def check_cable(app, coax):
+    app.evaluate("(coax) => { window.__cableAnswer = Object.assign({}, window.__cableAnswer, {coax}); }", coax)
+    cable_tab(app)
+    app.get_by_label("Velocity factor").fill("0.66")
+    app.locator("#cable-panel").get_by_label("No antenna connected").check()
+    app.get_by_role("button", name="Check cable").click()
+
+
+def test_see_through_the_coax_waits_for_a_usable_cable_check(app: Page):  # noqa: F811
+    box = app.get_by_label("See through the coax")
+    expect(box).to_be_disabled()
+    expect(app.locator("#coax-note")).to_contain_text("cable check")
+    check_cable(app, {"usable": True, "why": ""})
+    app.get_by_role("tab", name="Antenna").click()
+    expect(box).to_be_enabled()
+    box.check()
+    app.get_by_label("Target").fill("7.074")
+    app.get_by_role("button", name="Sweep").click()
+    app.wait_for_function("window.__coaxFlags.length === 1")
+    assert app.evaluate("window.__coaxFlags") == [True]
+
+
+def test_an_unusable_cable_check_turns_it_off_and_says_why(app: Page):  # noqa: F811
+    check_cable(app, {"usable": True, "why": ""})
+    app.get_by_role("tab", name="Antenna").click()
+    box = app.get_by_label("See through the coax")
+    box.check()
+    check_cable(app, {"usable": False, "why": "The cable check found no far end"})
+    app.get_by_role("tab", name="Antenna").click()
+    expect(box).to_be_disabled()
+    expect(box).not_to_be_checked()
+    expect(app.locator("#coax-note")).to_contain_text("no far end")
