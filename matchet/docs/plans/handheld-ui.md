@@ -192,6 +192,20 @@ charts erased and redrew the whole trace when only the cursor moved.
    cursor's text keeps its unchanged first letters; only the digits that changed are rewritten.
 4. Anything else that drew on the LCD (touch calibration, the touch test, the computer's) still makes the
    next draw whole, and so does another screen.
+5. **The rest of the jog's screens too** (user chose it 2026-12-15): a band's detail (its buttons), the
+   calibration ranges (rows and the range below them) and a calibration step (its buttons, and the
+   "reads like" lines when they change).
+
+## Battery and power-on (user 2026-12-15)
+
+1. **Battery on Home's title line**, at the right: an outline that fills in 9 steps from 3.2 V to 4.1 V,
+   and the voltage to a tenth ("3.9 V"); under 3.3 V both in the warning color. NanoVNA-D's own numbers
+   (plot.c BATTERY_BOTTOM_LEVEL, _TOP_LEVEL, _WARNING_LEVEL) and its reading (adc_vbat_read, with the
+   unit's vbat_offset). A unit that can't measure it (adc_vbat_read -1): nothing shown, no guess.
+2. It redraws only when the tenths change (no flicker from the reading's noise), and only Home shows it.
+3. **Power-on:** Matchet's icon (the app's: the stepped dip into the orange match) and its name for about
+   a second, drawn from its shapes, not stored as a picture (a picture is 2 KB or more of the ~5 KB left).
+   Then Home.
 
 ## Holding the jog tilted repeats (user 2026-12-15)
 
@@ -206,6 +220,9 @@ User: "if you hold the tilt on jog it continues to scroll instead of having to t
    waits in a loop for the release; Matchet's input runs on the sweep thread with the USB commands).
 5. Held a long time (minutes), it keeps going: no counter overflows (ChibiOS's ST2MS does after ~43 s at
    100 kHz ticks).
+6. **Faster long holds** (user 2026-12-15): held 2 s, it steps every 40 ms (25 a second) **(my call: 40, not
+   30, because the timer that wakes the loop runs every 20 ms, so 30 would really be 40)**. Letting go
+   or tilting the other way starts over at the slow pace.
 
 ## Home's SWR chart and Smith chart: any range, as the stock NanoVNA (user 2026-12-15)
 
