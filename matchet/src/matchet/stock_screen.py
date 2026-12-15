@@ -1,6 +1,6 @@
 """What the NanoVNA's stock screen would draw for a sweep, for the app's NanoVNA view.
 
-The layout follows NanoVNA-D 1.2.46 (GPL-3.0; the user's fork): plot.c and nanovna.h. This is Matchet's
+The layout follows NanoVNA-D 1.2.46 (GPL-3.0-or-later): plot.c and nanovna.h. This is Matchet's
 own code; only the numbers (sizes, scales, colors) come from there. Coordinates are in the plot area,
 300 x 232 px, x from the start frequency, y down from the top.
 """

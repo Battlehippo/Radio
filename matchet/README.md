@@ -110,7 +110,7 @@ The answer comes first. Indented lines explain the line above them.
 
 Matchet also comes as firmware for the **2.8" NanoVNA-H**, so the NanoVNA explains itself with no computer. It's built on [NanoVNA-D](https://github.com/DiSlord/NanoVNA-D) (GPL), in [jmringle/NanoVNA-D](https://github.com/jmringle/NanoVNA-D/tree/matchet-1.2.46), branch `matchet-1.2.46`, folder `matchet/`. Install it from the app's **Firmware** tab, which keeps a backup of what was there.
 
-- **Home:** Bands, Check all bands, Test transformer, Cable check, **SWR chart** and **Smith chart**, and the battery level (as NanoVNA-D reads it).
+- **Home:** Bands, Check all bands, Test transformer, Cable check, **SWR chart**, **Smith chart** and **Settings**, and the battery level (as NanoVNA-D reads it).
 - **Bands:** pick a band for Tune (the best SWR, big, and which way to trim), its SWR chart or its Smith chart (with how much to trim for a dipole, vertical or end-fed), or **Calibrate**: open, short and load, and optionally a thru (a short cable between the ports, for port 2 tests), saved to the slot for that range (HF, VHF, UHF, LoRa/33cm, or the band alone). It checks each part against the others, says what a wrong one reads like, and shows what the slot holds before replacing it. Each sweep then uses the saved calibration that covers it.
 - **Check all bands:** sweeps every HF (or VHF/UHF) band in turn and lists each band's best SWR and which way it's off.
 - **Test transformer** and **Cable check:** the app's transformer and cable tests, on the NanoVNA.
@@ -118,7 +118,7 @@ Matchet also comes as firmware for the **2.8" NanoVNA-H**, so the NanoVNA explai
 - **2:1 bandwidth** on every SWR chart: a green bar under the graph where the SWR is 2 or less, and how wide that is ("2:1 158 kHz", or "2:1 whole band").
 - **Settings:** touch calibration, and **Firmware update** to put the NanoVNA in DFU mode for the app's Firmware tab (it asks first), so you never need to open the case.
 - Use the jog switch or the touch screen; hold the jog tilted to keep moving. Sweeps that touch a restricted band (47 CFR 15.205) say so, and nothing is refused.
-- No SD card needed: Matchet's build leaves the card's support out to make room (a build with `MATCHET_SD=1` puts it back).
+- No SD card needed: Matchet's build leaves the card's support out to make room. (A build with it, `MATCHET_SD=1`, no longer fits the NanoVNA-H's program space.)
 - NanoVNA-D's USB commands stay, so computer software can still connect. Checked with the Matchet app (it finds the NanoVNA and reads its version); other programs such as NanoVNA-Saver aren't checked yet.
 
 There's no download yet: that repository's GitHub Actions build and check it on every change, and the screens are tested in a simulator (see its `matchet/` folder), but the file isn't published. To go back, install a stock NanoVNA-D release, or restore your backup, from the same tab.
@@ -141,3 +141,12 @@ On CH0, the NanoVNA measures **S11**: how much of its test signal comes back, an
 - [How it works](docs/how-it-works.md): the measurements and the reasoning behind the advice.
 - [Development](docs/development.md): run from source, tests, building and releasing, design decisions, what's next.
 - [Security](docs/security.md): the threat model.
+
+## License
+
+The Matchet app is under the MIT License (the repository's [LICENSE](../LICENSE)).
+
+- **Matchet's firmware for the NanoVNA** is a separate program, in [jmringle/NanoVNA-D](https://github.com/jmringle/NanoVNA-D/tree/matchet-1.2.46): a modified NanoVNA-D, under the GNU GPL version 3 or later. The app talks to it over USB and installs it, but doesn't contain it.
+- **The NanoVNA view** draws the stock screen with Matchet's own code; only the sizes, scales and colors come from NanoVNA-D.
+- **The packaged app** (installers and `.app`) also contains libraries under their own licenses. Among them: Python (PSF License), pywebview, pyserial and pyusb (BSD), libusb-package (Apache 2.0), and the **libusb** library it carries for the Firmware tab (**GNU LGPL 2.1**; source at [libusb.info](https://libusb.info)). On Windows, pythonnet; on Linux, PyGObject and pycairo. Their license texts go with the packaged app from the next release (see [docs/development.md](docs/development.md)).
+
