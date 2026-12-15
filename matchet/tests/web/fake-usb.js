@@ -32,6 +32,7 @@
     unplugMessage: setup.unplugMessage || "A transfer error has occurred.",
     corruptWrites: !!setup.corruptWrites,   // flash keeps a wrong byte: the read-back must catch it
     pick: setup.pick !== false,
+    serial: "serial" in setup ? setup.serial : "205C3A8B5948",
     delayMs: setup.delayMs || 0,            // each transfer takes this long: a slow link
     picks: [], erased: [], forbidden: [], jumpedTo: null, opened: 0,
   };
@@ -64,6 +65,8 @@
 
   const device = {
     productName: "STM32  BOOTLOADER", vendorId: 0x0483, productId: 0xdf11, configuration: null,
+    // From the chip's unique ID on a real one; a test may change it to stand in for another board.
+    get serialNumber() { return d.serial; },
     async open() { d.opened++; },
     async selectConfiguration() {
       this.configuration = {interfaces: [{interfaceNumber: 0, alternates: [{interfaceName: d.name}]}]};

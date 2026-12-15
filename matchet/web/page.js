@@ -8,6 +8,7 @@ let release = null;   // release.json: written by the deploy, from the published
 let firmware = null;  // the checked firmware file
 let backup = null;    // this session's backup of the NanoVNA
 let dfu = null;       // the connected NanoVNA, or null
+let serial = null;    // the backed-up NanoVNA's USB serial number (from the chip's unique ID), or null
 let busy = false;
 
 function say(message) { $("status").textContent = message; }
@@ -77,14 +78,20 @@ async function connect() {
   dfu = new DfuSe(link);
   const data = await readBackup(dfu, (part) => { $("progress").value = part; });
   backup = data;
+  serial = device.serialNumber || null;
   await offerBackup(data);
   say("Backed up. Save the file, tick that you have it, then press Install firmware.");
 }
 
-// Again after a failure partway: the same session's NanoVNA, so its backup stands; only the chip is checked.
+// Again after a failure partway: the firmware check can't run on a half-written chip, so it must be the same
+// chip as the backup, by its USB serial number (security review 2026-12-15). None to match: refused.
 async function reconnect() {
   const device = await pick();
   if (!device) return false;
+  if (!serial || device.serialNumber !== serial)
+    throw new CheckError("This isn't the NanoVNA this page backed up (its USB serial number differs), so the " +
+                         "page can't check it. Nothing was written. Connect that NanoVNA, or recover this one " +
+                         "with the Matchet desktop app.");
   const link = await webUsb(device);
   const again = new DfuSe(link);
   if (flashSize(again.memoryLayout()) !== FLASH_SIZE)
@@ -115,7 +122,17 @@ function report(e) {
   fail(e instanceof Error ? e.message : String(e));
 }
 
+// Links from release.json only to this repository's GitHub pages: never javascript: or another site.
+function repoLink(url) {
+  return typeof url === "string" && url.startsWith("https://github.com/Battlehippo/Radio/") ? url : null;
+}
+
 async function start() {
+  if (window.top !== window.self) {  // shown inside another page: maybe to steer clicks (clickjacking)
+    $("flasher").hidden = true;
+    $("framed").hidden = false;
+    return;
+  }
   if (!usb()) {
     $("flasher").hidden = true;
     $("no-webusb").hidden = false;
@@ -135,10 +152,10 @@ async function start() {
   $("version").textContent = release.version;
   $("fw-version").textContent = release.firmware.version;
   $("fw-sha").textContent = release.firmware.sha256;
-  $("release-page").href = release.page;
+  if (repoLink(release.page)) $("release-page").href = release.page;
   for (const [system, url] of Object.entries(release.downloads)) {
     const a = $(`dl-${system}`);
-    if (a) a.href = url;
+    if (a && repoLink(url)) a.href = url;
   }
   refresh();
 }

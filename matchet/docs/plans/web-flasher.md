@@ -62,6 +62,21 @@ the NanoVNA first, as a download.
    site deploys only from a published release, after checking the firmware against SHA256SUMS.txt and
    its attestation.
 
+## Security (review 2026-12-15, OWASP Top 10:2025)
+
+The page has no server, accounts or stored data; what matters is that only what you released reaches it.
+- Every Pages deploy waits for the owner's approval (github-pages environment, required reviewer), and
+  only `main` or `matchet-v*` tags may deploy.
+- Actions in the release, app and Pages workflows are pinned to full commit hashes (A03); Dependabot
+  updates them. `tests/test_release_workflows.py` checks it.
+- The deploy accepts firmware only if its attestation was signed by `matchet-release.yml` for that
+  release's tag, on GitHub's runners (A08).
+- A retry after a failure partway needs the same USB serial number as the backed-up NanoVNA (A06).
+- The page refuses to run inside a frame (clickjacking; Pages can't send frame-ancestors) and takes links
+  from release.json only to the repository (A05).
+- Accepted: lookalike sites serving their own firmware; trusting GitHub and the browser.
+- The owner's: GitHub account 2FA (passkey or security key); rulesets for `main` and the tags (offered).
+
 ## Open
 
 - Enabling GitHub Pages on the Radio repo (Settings › Pages › Source: GitHub Actions) is the user's call.

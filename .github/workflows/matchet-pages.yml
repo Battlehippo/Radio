@@ -18,7 +18,7 @@ jobs:
       contents: read
       attestations: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ${{ github.event.release.tag_name }}
           sparse-checkout: matchet/web
@@ -31,7 +31,7 @@ jobs:
           mkdir fw && cd fw
           gh release download "$TAG" -p matchet-firmware-H.bin -p matchet-firmware-version.txt -p SHA256SUMS.txt
           grep ' matchet-firmware-H.bin$' SHA256SUMS.txt | sha256sum -c
-          gh attestation verify matchet-firmware-H.bin -R "$GH_REPO"
+          gh attestation verify matchet-firmware-H.bin -R "$GH_REPO" --signer-workflow "$GH_REPO/.github/workflows/matchet-release.yml" --source-ref "refs/tags/$TAG" --deny-self-hosted-runners
       - name: Put the site together
         env:
           TAG: ${{ github.event.release.tag_name }}
@@ -57,7 +57,7 @@ jobs:
           pathlib.Path("site/release.json").write_text(json.dumps(release, indent=1))
           print(json.dumps(release, indent=1))
           PY
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5.0.0
         with:
           path: site
   deploy:
@@ -71,4 +71,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5.0.1
