@@ -59,6 +59,13 @@ Two parts (a coil and a capacitor) that make one impedance look like 50 ohms at 
 
 ## C. Save and open .s1p (Touchstone)
 
+Built 2026-12-14 (touchstone.py; app open_sweep/save_sweep; page buttons "Open file…" and "Save file…",
+not "… sweep": Playwright's name match is a substring, so "Sweep" would have matched three buttons).
+Changed from below: a file whose middle is in no band opens as "<middle> MHz" (the newer rule: no
+frequency refused), not refused. A file's report leaves out the calibration lines and says the file
+can't tell how that NanoVNA was calibrated. Also refused: Touchstone 2, Y/Z/H/G parameters, over 100 GHz,
+non-UTF-8 files, a name not ending in .s1p. Not yet tried in the real window's dialogs.
+
 1. "Save sweep" writes the last band sweep as Touchstone 1.1: `# Hz S RI R 50`, one line per point.
 2. "Open sweep" reads a .s1p and shows it as a result, as if swept: report, plots, no NanoVNA view.
    The band: the one the sweep's middle frequency is in; none: refused, naming the range.

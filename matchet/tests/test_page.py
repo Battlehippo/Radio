@@ -26,6 +26,10 @@ window.__bandsCalls = [];
 window.__stops = 0;
 window.__views = [];
 window.__coaxFlags = [];
+window.__opens = [];
+window.__saves = 0;
+window.__openAnswer = {ok: true, opened: null};
+window.__saveSweepAnswer = {ok: true, saved: null};
 window.__viewSaved = [];
 window.__markers = [];
 window.__markerAnswer = null;
@@ -97,6 +101,8 @@ setTimeout(() => {
       return new Promise(resolve => { window.__release = () => resolve(window.__bandsAnswer); });
     },
     stop_bands: async () => { window.__stops++; return {ok: true}; },
+    open_sweep: async (...args) => { window.__opens.push(args); return window.__openAnswer; },
+    save_sweep: async () => { window.__saves++; return window.__saveSweepAnswer; },
     cable: (noAntenna, vf, length, longest) => {
       window.__cableCalls.push([noAntenna, vf, length, longest]);
       if (!window.__hold) return Promise.resolve(window.__cableAnswer);

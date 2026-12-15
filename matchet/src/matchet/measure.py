@@ -4,6 +4,7 @@ The command and the app both call this, so they can't drift apart. Everything th
 checked without the NanoVNA is checked before connecting to it.
 """
 
+import dataclasses
 import math
 import re
 from dataclasses import dataclass
@@ -19,7 +20,7 @@ from matchet.cable import MAX_LENGTH_M, CableResult, analyze, sweep_for
 from matchet.fault import Reflections, reflections
 from matchet.plots import smith_svg, swr_svg
 from matchet.report import FOOT, bands_summary, cable_report, choke_report, loss_report, report_parts, transformer_report
-from matchet.s11 import Z0, Reading
+from matchet.s11 import Z0, Reading, reading
 from matchet.scan import MAX_POINTS, calibration_status, scan, scan_s21, scan_with_s21, thru_calibrated
 
 _MHZ = re.compile(r"[0-9]+(\.[0-9]{1,6})?")
@@ -88,10 +89,36 @@ def measure_band(band: str, target: str | None, points: int, connect, port: str 
             readings, s21 = scan(nano, start, stop, points), None
     finally:
         nano.close()
+    return _band_result(band, readings, target_hz, s21, length_m, name, antenna, calibrated_for, names)
+
+
+def file_band(points: list[tuple[int, complex]], target: str | None, file_name: str,
+              antenna_length: str | None = None, names: dict[str, str] = COMMAND_NAMES, antenna_type=None,
+              main_band=None) -> BandMeasurement:
+    """A sweep read from a .s1p file (touchstone.py), reported as if just swept. Its band is the one its
+    middle frequency is in, else "<middle> MHz" (no frequency is refused). The calibration lines are
+    left out: the file can't say how that NanoVNA was calibrated, and a saved file can't be recalibrated."""
+    readings = [reading(hz, s11) for hz, s11 in points]
+    start, stop = readings[0].hz, readings[-1].hz
+    middle = (start + stop) // 2
+    band = band_containing(middle) or f"{middle / 1e6:g} MHz"
+    target_hz = _target(target, start, stop)
+    length_m, antenna = _antenna_inputs(antenna_length, antenna_type, main_band, names)
+    m = _band_result(band, readings, target_hz, None, length_m, names["antenna_length"], antenna,
+                     None, names, calibrated=True)
+    opened = (f"Opened {file_name}: the readings as saved, {start / 1e6:.3f}-{stop / 1e6:.3f} MHz.\n"
+              "  Whether that NanoVNA was calibrated for these frequencies, the file can't say.\n")
+    return dataclasses.replace(m, tune=opened + m.tune, report=opened + m.report)
+
+
+def _band_result(band, readings, target_hz, s21, length_m, length_name, antenna, calibrated_for, names,
+                 calibrated: bool | None = None) -> BandMeasurement:
+    """`calibrated`: None means from `calibrated_for`; True leaves out the calibration lines."""
     summary = summarize(readings, target_hz=target_hz)
-    tune, detail = report_parts(summary, band, calibrated=covers(calibrated_for, band), length_m=length_m,
-                                length_name=name, antenna=antenna, cal_for=calibrated_for,
-                                cal_name=names["calibrated"])
+    covered = covers(calibrated_for, band) if calibrated is None else calibrated
+    tune, detail = report_parts(summary, band, calibrated=covered, length_m=length_m,
+                                length_name=length_name, antenna=antenna,
+                                cal_for=None if calibrated else calibrated_for, cal_name=names["calibrated"])
     return BandMeasurement(band, readings, target_hz, summary, tune + "\n" + detail, tune, detail,
                            swr_svg(readings, band, target_hz=target_hz), smith_svg(readings), s21)
 
