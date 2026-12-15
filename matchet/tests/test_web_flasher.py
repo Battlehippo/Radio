@@ -31,7 +31,8 @@ def firmware(words=b"Matchet NanoVNA. Platform: STM32F072xB", size=20_001):
 FIRMWARE = firmware()
 RELEASE = {
     "version": "0.1.0-beta.99", "page": "https://github.com/jmringle/Radio/releases/tag/matchet-v0.1.0-beta.99",
-    "downloads": {s: f"https://example.com/matchet-{s}" for s in ("macOS", "Windows", "Linux")},
+    "downloads": {s: f"https://github.com/jmringle/Radio/releases/download/matchet-v0.1.0-beta.99/matchet-{s}"
+                  for s in ("macOS", "Windows", "Linux")},
     "firmware": {"file": "firmware/matchet-H.bin", "sha256": hashlib.sha256(FIRMWARE).hexdigest(),
                  "version": "test build", "size": len(FIRMWARE)},
 }
@@ -44,6 +45,7 @@ def site(tmp_path_factory):
     (root / "firmware").mkdir()
     (root / "firmware" / "matchet-H.bin").write_bytes(FIRMWARE)
     (root / "release.json").write_text(json.dumps(RELEASE))
+    (root / "framed.html").write_text('<!DOCTYPE html><title>framed</title><iframe src="index.html"></iframe>')
     server = ThreadingHTTPServer(("127.0.0.1", 0), partial(_Quiet, directory=str(root)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{server.server_address[1]}/"
@@ -97,7 +99,7 @@ def test_without_webusb_it_says_so_and_offers_no_install(page: Page, site):
     expect(page.locator("#no-webusb")).to_be_visible()
     expect(page.locator("#no-webusb")).to_contain_text("Chrome or Edge")
     expect(page.locator("#flasher")).to_be_hidden()
-    expect(page.locator("#dl-macOS")).to_have_attribute("href", "https://example.com/matchet-macOS")
+    expect(page.locator("#dl-macOS")).to_have_attribute("href", RELEASE["downloads"]["macOS"])
 
 
 def test_every_warning_is_shown_and_nothing_runs_before_the_risks_are_accepted(page: Page, site):
@@ -245,6 +247,38 @@ def test_unplugged_partway_it_says_how_to_recover_and_can_try_again(page: Page, 
     assert memory(page)[:len(FIRMWARE)] == FIRMWARE
 
 
+def test_a_retry_refuses_a_different_board_with_nothing_written(page: Page, site):
+    """Security review 2026-12-15: after a failure partway the firmware check can't run (the program is half
+    written), so the retry must find the same chip: its USB serial number, from the chip's unique ID."""
+    open_page(page, site)
+    back_up(page)
+    page.evaluate("window.__dfu.unplugAt = window.__dfu.transfers + 40")
+    page.locator("#saved").check()
+    page.locator("#install").click()
+    expect(page.locator("#error")).to_contain_text("Installing stopped partway")
+    page.evaluate("window.__dfu.unplugAt = 0; window.__dfu.serial = 'OTHERBOARD01'")
+    erased = len(dfu(page, "erased"))
+    before = memory(page)
+    page.locator("#install").click()
+    expect(page.locator("#error")).to_contain_text("isn't the NanoVNA this page backed up")
+    expect(page.locator("#error")).to_contain_text("Nothing was written")
+    assert len(dfu(page, "erased")) == erased and memory(page) == before and dfu(page, "jumpedTo") is None
+
+
+@pytest.mark.parametrize("serial", ["", None], ids=["empty", "none"])
+def test_a_nanovna_with_no_serial_number_still_installs_but_cant_retry(page: Page, site, serial):
+    """No serial at all: it installs (the firmware check confirmed it), but a retry can't be matched."""
+    open_page(page, site, serial=serial)
+    back_up(page)
+    page.evaluate("window.__dfu.unplugAt = window.__dfu.transfers + 40")
+    page.locator("#saved").check()
+    page.locator("#install").click()
+    expect(page.locator("#error")).to_contain_text("Installing stopped partway")
+    page.evaluate("window.__dfu.unplugAt = 0")
+    page.locator("#install").click()
+    expect(page.locator("#error")).to_contain_text("isn't the NanoVNA this page backed up")
+
+
 def test_a_read_back_that_differs_is_a_failure(page: Page, site):
     installing(page, site, corruptWrites=True)
     expect(page.locator("#error")).to_contain_text("doesn't read back the same")
@@ -279,6 +313,29 @@ def test_one_run_at_a_time(page: Page, site):
     page.locator("#connect").click(force=True)  # a click on the disabled button does nothing
     expect(page.locator("#saved-row")).to_be_visible(timeout=30_000)
     assert len(dfu(page, "picks")) == 1
+
+
+def test_inside_a_frame_the_page_refuses_to_run(page: Page, site):
+    """Clickjacking (another site showing this page in a hidden frame to steer clicks): GitHub Pages can't
+    send a frame-ancestors header, so the page checks for itself (security review 2026-12-15)."""
+    page.add_init_script(f"window.__dfuSetup = {{}};\n{FAKE_USB}")
+    page.goto(site + "framed.html")
+    frame = page.frame_locator("iframe")
+    expect(frame.locator("#framed")).to_be_visible()
+    expect(frame.locator("#flasher")).to_be_hidden()
+
+
+def test_only_links_to_the_repository_are_taken_from_the_release_details(page: Page, site):
+    release = json.loads(json.dumps(RELEASE))
+    release["downloads"]["macOS"] = "javascript:alert(1)"
+    release["downloads"]["Windows"] = "https://example.org/matchet.exe"
+    release["page"] = "https://github.com.example.org/jmringle/Radio/releases"
+    release["downloads"]["Linux"] = "https://github.com/jmringle/Radio/releases/download/x/matchet-Linux.tar.gz"
+    open_page_with(page, site, release)
+    for system in ("macOS", "Windows"):
+        expect(page.locator(f"#dl-{system}")).to_have_attribute("href", "https://github.com/jmringle/Radio/releases")
+    expect(page.locator("#release-page")).to_have_attribute("href", "https://github.com/jmringle/Radio/releases")
+    expect(page.locator("#dl-Linux")).to_have_attribute("href", release["downloads"]["Linux"])
 
 
 def test_the_page_loads_only_its_own_scripts_and_styles():
