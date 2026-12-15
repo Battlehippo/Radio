@@ -179,6 +179,20 @@ and then buttons for the other options"; chose one column of big buttons, and ti
    steps it forward. Start still needs its own press: nothing sweeps before.
 7. Simulator paths: Home (with and without sweeps), each button focused, the check menu, the list's Back row.
 
+## Holding the jog tilted repeats (user 2026-12-15)
+
+User: "if you hold the tilt on jog it continues to scroll instead of having to tilt and untilt".
+
+1. A tilt steps once at once, as now. Held 400 ms, it steps again, then every 80 ms until let go
+   **(my call: 12 steps a second; the stock NanoVNA's 30 ms is for its frequency entry, too fast for a
+   list you read)**. Every screen: lists, setups, the cursor.
+2. Letting go stops it at once; tilting the other way starts over (no repeat until it's held 400 ms).
+3. A press of the jog's button never repeats.
+4. Nothing blocks while held: USB commands and the touch panel still answer (NanoVNA-D's own repeat
+   waits in a loop for the release; Matchet's input runs on the sweep thread with the USB commands).
+5. Held a long time (minutes), it keeps going: no counter overflows (ChibiOS's ST2MS does after ~43 s at
+   100 kHz ticks).
+
 ## Home's SWR chart and Smith chart: any range, as the stock NanoVNA (user 2026-12-15)
 
 User: keep the band buttons, and put SWR and Smith buttons on Home too "so Matchet can retain some of the
