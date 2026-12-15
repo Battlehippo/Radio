@@ -52,6 +52,7 @@ function ready() {
     $("cal-band").value = "";
     showQuickSelections();
     $("sweep").disabled = false;  // only now can a sweep reach Python
+    $("open-sweep").disabled = false;
     $("live").disabled = $("multi").checked;  // ticked before Python was ready: Live stays off
     pythonReady = true;
     allowCableCheck();
@@ -261,6 +262,7 @@ function show(answer) {
   $("notice").textContent = answer.ok && answer.notice ? answer.notice : "";  // text, never markup
   showScreen(answer.ok && answer.screen ? answer.screen : null);  // an error leaves nothing half drawn
   if (answer.ok && answer.band) chooseBand(answer.band);  // the band actually swept
+  if (answer.ok && answer.can_save === true) $("save-sweep").disabled = !(haveSweep = true);
   showLines($("report"), answer.ok ? answer.report : "");  // Python says whether the band is calibrated
   showLines($("detail-text"), answer.ok ? answer.detail || "" : "");  // only a band sweep has detail
   $("detail").hidden = !(answer.ok && answer.detail);
@@ -673,3 +675,31 @@ function useCoax(coax) {
   if (!usable) $("through-coax").checked = false;
   $("coax-note").textContent = usable ? "Uses your last cable check" : (coax && coax.why) || "";
 }
+
+// --- Open sweep and Save sweep: .s1p files, through the window's own dialogs (Python opens them) ---
+let haveSweep = false;  // Python holds a band sweep (or an opened file) that Save sweep can write
+
+$("open-sweep").addEventListener("click", async () => {
+  $("open-sweep").disabled = true;
+  try {
+    const answer = await window.pywebview.api.open_sweep($("target").value, $("antenna-length").value,
+                                                         $("antenna-type").value, endFed() ? $("main-band").value : "",
+                                                         $("through-coax").checked);
+    if (!(answer.ok && answer.opened === null)) show(answer);  // cancelled: the last result stays
+  } catch (error) {
+    show({ ok: false, error: `Couldn't reach matchet's Python side: ${error}` });
+  }
+  $("open-sweep").disabled = false;
+});
+
+$("save-sweep").addEventListener("click", async () => {
+  $("save-sweep").disabled = true;
+  try {
+    const answer = await window.pywebview.api.save_sweep();
+    $("error").textContent = answer.ok ? "" : answer.error;  // not show(): the report stays as it is
+    $("status").textContent = answer.ok && answer.saved ? `Saved ${answer.saved}` : "";
+  } catch (error) {
+    $("error").textContent = `Couldn't reach matchet's Python side: ${error}`;
+  }
+  $("save-sweep").disabled = !haveSweep;
+});

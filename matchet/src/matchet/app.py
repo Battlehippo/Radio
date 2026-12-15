@@ -11,6 +11,7 @@ import sys
 import threading
 import urllib.parse
 import urllib.request
+from datetime import datetime
 
 from serial.tools import list_ports
 import traceback
@@ -19,7 +20,7 @@ from pathlib import Path
 from matchet import balun
 from matchet.bands import BANDS, band_range
 from matchet.device import USB_ID, DeviceError, NanoVNA, device_name, find_port, nanovna_ports, original_firmware_hint
-from matchet.measure import (band_for_target, measure_band, measure_bands, measure_cable, measure_choke, measure_loss,
+from matchet.measure import (band_for_target, file_band, measure_band, measure_bands, measure_cable, measure_choke, measure_loss,
                               measure_transformer, shown)
 from matchet.plots import fault_svg, smith_svg, swr_svg
 from matchet.presets import PRESETS
@@ -30,6 +31,7 @@ from matchet.feedline import at_antenna, feedline_from
 from matchet.match import match_lines
 from matchet.report import through_coax as through_coax_lines
 from matchet.stock_screen import stock_screen
+from matchet.touchstone import MAX_BYTES, read_s1p, write_s1p
 from matchet import settings as saved
 
 APP_NAME = "Matchet"  # the window title (the command stays lowercase: matchet)
@@ -103,8 +105,12 @@ class Api:
     """What the page may call. pywebview exposes public methods and walks public attributes, so
     everything else here is private (a leading underscore)."""
 
-    def __init__(self, connect=connect_nanovna, ports=list_ports.comports, settings_path: Path | None = None):
+    def __init__(self, connect=connect_nanovna, ports=list_ports.comports, settings_path: Path | None = None,
+                 choose_file=None):
         self._ports = ports
+        # choose_file(kind "open" or "save", suggested name) -> path or None (cancelled); tests give a fake.
+        self._choose_file = choose_file or self._window_dialog
+        self._window = None  # set by _open_window, for its file dialogs
         # The app's own connection looks at the IDs the person approved when it connects (they can
         # change while the app runs); a connection given by a test is used as it is.
         self._connect = (lambda port: connect_nanovna(port, ports, self._approved())) \
@@ -118,6 +124,7 @@ class Api:
         self._calibrated_both = False  # and whether that calibration included isolation and thru
         self._last_sweep = None  # (Hz, S11, S21) per point, from the last sweep with the NanoVNA view on
         self._coax = None  # the last cable check's CableResult, for See through the coax (memory only)
+        self._last_band = None  # (band, readings) of the last band sweep or opened file, for Save sweep
         self._settings_path = settings_path  # None: nothing saved (tests and the self-test)
         self._settings = saved.load(settings_path)
         self._saving = threading.Lock()  # not _busy: the setting can change during a sweep
@@ -197,12 +204,7 @@ class Api:
         matching network (match.py), worked at the antenna's end when the coax is taken out."""
         def measure():
             nonlocal band
-            line = None
-            if through_coax is True:
-                if self._coax is None:
-                    raise ValueError("See through the coax needs a cable check first: check the coax (far end open) "
-                                     "on the Cable tool")
-                line = feedline_from(self._coax)  # its error says why this check can't be used
+            line = self._coax_line(through_coax)
             text = target if isinstance(target, str) else None
             if not band:  # "Choose a band" left as it is: the target decides
                 band = band_for_target(text)
@@ -212,22 +214,101 @@ class Api:
                                     antenna_length=antenna_length, names=_FIELDS,
                                     antenna_type=antenna_type, main_band=main_band,
                                     with_s21=nanovna_view is True)
-            report, antenna = measured.tune, None
-            if line is not None:
-                antenna, beyond = at_antenna(line, measured.readings)
-                report += "\n" + "\n".join(through_coax_lines(line, measured.readings, antenna, beyond,
-                                                                measured.target_hz)) + "\n"
-            # The matching network: at the feedpoint when the coax is taken out (and some points survived)
-            network = match_lines(antenna or measured.readings, measured.target_hz, at_antenna=bool(antenna))
-            detail = measured.detail + "\n" + "\n".join(network) + "\n"
-            # The window's stylesheet colors the plots (its security policy blocks inline styles).
-            return {"band": band, "report": report, "detail": detail,
-                    "swr_svg": swr_svg(measured.readings, band, standalone=False, target_hz=measured.target_hz,
-                                       antenna_end=antenna),
-                    "smith_svg": smith_svg(measured.readings, standalone=False),
-                    "quiz": _quiz(antenna_questions(measured.summary)),
-                    "notice": restricted_notice(*band_range(band)), **self._view(measured)}
+            return {**self._band_answer(measured, line, band_range(band)), **self._view(measured)}
         return self._one_at_a_time(measure)
+
+    def _coax_line(self, through_coax):
+        """The last cable check's coax when See through the coax is on (exactly True), else None."""
+        if through_coax is not True:
+            return None
+        if self._coax is None:
+            raise ValueError("See through the coax needs a cable check first: check the coax (far end open) "
+                             "on the Cable tool")
+        return feedline_from(self._coax)  # its error says why this check can't be used
+
+    def _band_answer(self, measured, line, span: tuple[int, int]) -> dict:
+        """A band sweep's (or opened file's) answer, less the NanoVNA view; `span` for the restricted-band notice."""
+        band = measured.band
+        self._last_band = (band, measured.readings)
+        report, antenna = measured.tune, None
+        if line is not None:
+            antenna, beyond = at_antenna(line, measured.readings)
+            report += "\n" + "\n".join(through_coax_lines(line, measured.readings, antenna, beyond,
+                                                            measured.target_hz)) + "\n"
+        # The matching network: at the feedpoint when the coax is taken out (and some points survived)
+        network = match_lines(antenna or measured.readings, measured.target_hz, at_antenna=bool(antenna))
+        detail = measured.detail + "\n" + "\n".join(network) + "\n"
+        # The window's stylesheet colors the plots (its security policy blocks inline styles).
+        return {"band": band, "report": report, "detail": detail,
+                "swr_svg": swr_svg(measured.readings, band, standalone=False, target_hz=measured.target_hz,
+                                   antenna_end=antenna),
+                "smith_svg": smith_svg(measured.readings, standalone=False),
+                "quiz": _quiz(antenna_questions(measured.summary)),
+                "notice": restricted_notice(*span), "can_save": True}  # Save sweep now has something
+
+    def save_sweep(self) -> dict:
+        """Save the last band sweep (or opened file) as a .s1p file where the person chooses:
+        {"ok": True, "saved": file name, or None if cancelled} or {"ok": False, error}."""
+        def save():
+            if self._last_band is None:
+                raise ValueError("Sweep a band first: there's nothing to save yet")
+            band, readings = self._last_band
+            now = datetime.now()
+            path = self._choose_file("save", f"{_file_safe(band)}-{now:%Y%m%d-%H%M%S}.s1p")
+            if not path:
+                return {"saved": None}
+            path = Path(path)
+            if path.suffix.lower() != ".s1p":
+                path = path.with_name(path.name + ".s1p")
+            text = write_s1p([(r.hz, r.s11) for r in readings], comment=f"Matchet, {band}, saved {now:%Y-%m-%d %H:%M}")
+            try:
+                with open(path, "w", encoding="utf-8", newline="\n") as file:
+                    file.write(text)
+            except OSError as error:
+                raise ValueError(f"Couldn't save {path.name}: {error.strerror or error}") from None
+            return {"saved": path.name}
+        return self._one_at_a_time(save)
+
+    def open_sweep(self, target, antenna_length=None, antenna_type=None, main_band=None, through_coax=False) -> dict:
+        """Open a .s1p file the person chooses and show it as a sweep (no NanoVNA, no NanoVNA view):
+        the sweep's answer plus "opened" (the file's name), or {"ok": True, "opened": None} if cancelled."""
+        def open_():
+            line = self._coax_line(through_coax)
+            path = self._choose_file("open", "")
+            if not path:
+                return {"opened": None}
+            path = Path(path)
+            if path.suffix.lower() != ".s1p":
+                raise ValueError(f"Matchet opens only .s1p (one-port Touchstone) files, not {_cut_name(path.suffix)}")
+            try:
+                if path.stat().st_size > MAX_BYTES:
+                    raise ValueError("The file is over 1 MB: too big for a one-port sweep")
+                data = path.read_bytes()
+            except OSError as error:
+                raise ValueError(f"Couldn't open {_cut_name(path.name)}: {error.strerror or error}") from None
+            try:
+                text = data.decode("utf-8-sig")
+            except UnicodeDecodeError:
+                raise ValueError(f"{_cut_name(path.name)} isn't a text file") from None
+            measured = file_band(read_s1p(text), target if isinstance(target, str) else None, _cut_name(path.name),
+                                 antenna_length=antenna_length, names=_FIELDS, antenna_type=antenna_type,
+                                 main_band=main_band)
+            self._last_sweep = None  # the NanoVNA view's last screen isn't this
+            span = (measured.readings[0].hz, measured.readings[-1].hz)
+            return {**self._band_answer(measured, line, span), "opened": _cut_name(path.name)}
+        return self._one_at_a_time(open_)
+
+    def _window_dialog(self, kind: str, suggested: str) -> str | None:
+        """The window's own open or save dialog, .s1p files only."""
+        import webview
+
+        if self._window is None:
+            raise ValueError("No window to show a file dialog in")
+        chosen = self._window.create_file_dialog(webview.SAVE_DIALOG if kind == "save" else webview.OPEN_DIALOG,
+                                                 save_filename=suggested, file_types=("Touchstone (*.s1p)",))
+        if not chosen:
+            return None
+        return chosen if isinstance(chosen, str) else chosen[0]  # backends answer a path or a list of them
 
     def _view(self, measured) -> dict:
         """The NanoVNA view's part of a sweep's answer, if it asked for S21."""
@@ -476,6 +557,16 @@ def _quiz(questions) -> list[dict]:
     return [{"ask": q.ask, "choices": list(q.choices), "answer": q.answer, "why": q.why} for q in questions]
 
 
+def _file_safe(band: str) -> str:
+    """A band's name for a file name: "7.1 MHz" -> "7.1-MHz"."""
+    return "".join(c if c.isalnum() or c == "." else "-" for c in band)
+
+
+def _cut_name(name: str) -> str:
+    """A file name for a message: the person chose it, but keep it short."""
+    return name if len(name) <= 60 else name[:57] + "..."
+
+
 def _points(value) -> int:
     """The page sends numbers or text; accept whole numbers only."""
     if isinstance(value, str) and value.strip().isdigit():
@@ -509,6 +600,7 @@ def _open_window(api: Api, title: str, **size):
 
     window = webview.create_window(title, PAGE.as_uri(), js_api=api, **size)
     api._current_url = window.get_current_url
+    api._window = window
     return window
 
 
