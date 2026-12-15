@@ -111,11 +111,14 @@ The answer comes first. Indented lines explain the line above them.
 Matchet also comes as firmware for the **2.8" NanoVNA-H**, so the NanoVNA explains itself with no computer. It's built on [NanoVNA-D](https://github.com/DiSlord/NanoVNA-D) (GPL), in [jmringle/NanoVNA-D](https://github.com/jmringle/NanoVNA-D/tree/matchet-1.2.46), branch `matchet-1.2.46`, folder `matchet/`. Install it from the app's **Firmware** tab, which keeps a backup of what was there.
 
 - **Home:** Bands, Check all bands, Test transformer, Cable check, **SWR chart** and **Smith chart**, and the battery level (as NanoVNA-D reads it).
-- **Bands:** pick a band for Tune (the best SWR, big, and which way to trim), its SWR chart or its Smith chart (with how much to trim for a dipole, vertical or end-fed), or Calibrate (open, short and load, saved to a slot for that band).
+- **Bands:** pick a band for Tune (the best SWR, big, and which way to trim), its SWR chart or its Smith chart (with how much to trim for a dipole, vertical or end-fed). Calibrating on the NanoVNA itself isn't connected yet: it uses a calibration saved by NanoVNA-D (the slot it last used, or slot 0, as NanoVNA-D loads at power-on).
 - **Check all bands:** sweeps every HF (or VHF/UHF) band in turn and lists each band's best SWR and which way it's off.
 - **Test transformer** and **Cable check:** the app's transformer and cable tests, on the NanoVNA.
 - **SWR chart and Smith chart from Home:** any range from 600 Hz to 2.7 GHz (Start, Stop and Step), like the NanoVNA's own charts, with a cursor showing the frequency, SWR and R + jX.
+- **2:1 bandwidth** on every SWR chart: a green bar under the graph where the SWR is 2 or less, and how wide that is ("2:1 158 kHz", or "2:1 whole band").
+- **Settings:** touch calibration, and **Firmware update** to put the NanoVNA in DFU mode for the app's Firmware tab (it asks first), so you never need to open the case.
 - Use the jog switch or the touch screen; hold the jog tilted to keep moving. Sweeps that touch a restricted band (47 CFR 15.205) say so, and nothing is refused.
+- No SD card needed: Matchet's build leaves the card's support out to make room (a build with `MATCHET_SD=1` puts it back).
 - NanoVNA-D's USB commands stay, so computer software can still connect. Checked with the Matchet app (it finds the NanoVNA and reads its version); other programs such as NanoVNA-Saver aren't checked yet.
 
 There's no download yet: that repository's GitHub Actions build and check it on every change, and the screens are tested in a simulator (see its `matchet/` folder), but the file isn't published. To go back, install a stock NanoVNA-D release, or restore your backup, from the same tab.
