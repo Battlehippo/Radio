@@ -110,6 +110,7 @@ svg .note-3 { fill: var(--tuner); }
 /* The NanoVNA view: the stock screen's colors (nanovna.h: black, white text, grey grid). Its own class
    names, so the plot rules above (svg .grid, svg .trace, svg text) don't reach it. */
 #nanovna-screen { margin: 0; }
+#fw-steps { font: inherit; white-space: pre-wrap; }
 #traces div { display: flex; gap: 0.5rem; align-items: center; margin: 0.15rem 0; }
 #traces span { min-width: 4.5rem; }
 #nanovna-svg { width: 100%; height: auto; display: block; }

@@ -2,8 +2,18 @@
 
 import hashlib
 import re
+import time
 from datetime import datetime
 from pathlib import Path
+
+from matchet.device import DeviceError
+
+# Shown by `matchet flash` and the app's Firmware tab alike.
+DFU_STEPS = """Put the NanoVNA in DFU mode (its built-in installer):
+  1. Switch it off. Connect it to this computer by USB.
+  2. Push in and hold the jog switch, then switch the NanoVNA on.
+  3. Let go of the jog switch. The screen goes white: that's DFU mode.
+(Not from the NanoVNA's menu: on the 2.8" NanoVNA-H, entering DFU from the firmware can hang it.)"""
 
 # The STM32F072's 128 KB of flash: the program gets the first 96 KB; NanoVNA-D keeps its settings and
 # calibration in the last 32 KB (hardware.h SAVE_CONFIG_ADDR / SAVE_PROP_CONFIG_ADDR, and flash0/flash7
@@ -98,9 +108,10 @@ class Flasher:
     length), erase_page(address), write(address, data) and leave(). There's deliberately nothing for
     option bytes or a whole-chip erase (criterion 6)."""
 
-    def __init__(self, dfu, now=datetime.now):
+    def __init__(self, dfu, now=datetime.now, step=None):
         self.dfu = dfu
         self.now = now
+        self.step = step or (lambda text: None)  # told each stage as it starts (the app shows it)
 
     def _check_device(self) -> None:
         """Go on only with the F072's 128 KB of flash at 0x08000000 (criterion 2)."""
@@ -115,6 +126,7 @@ class Flasher:
 
     def backup(self, backup_dir) -> Path:
         """Save all 128 KB (program, settings, calibration) with its SHA-256 beside it (criterion 3)."""
+        self.step("Backing up the NanoVNA…")
         self._check_device()
         try:
             data = self.dfu.read(FLASH_START, FLASH_SIZE)
@@ -150,7 +162,7 @@ class Flasher:
         check_firmware(firmware, expected_sha256)   # before any USB traffic
         backup = self.backup(backup_dir)
         try:
-            self._write_flash(firmware)
+            self._write_flash(firmware, "the new firmware")
         except FlashError as error:
             error.backup = backup   # so the message can say where it is (criterion 8)
             raise
@@ -161,18 +173,20 @@ class Flasher:
         data = check_backup(backup_file)
         before = self.backup(backup_dir)   # what's on the NanoVNA now may hold a newer calibration
         try:
-            self._write_flash(data)
+            self._write_flash(data, "the backup")
         except FlashError as error:
             error.backup = before
             raise
         return before
 
-    def _write_flash(self, data: bytes) -> None:
+    def _write_flash(self, data: bytes, what: str) -> None:
         """Erase the pages `data` covers, write it from the start of flash, read it back, then leave DFU."""
         try:
+            self.step(f"Writing {what}…")
             for page in range(FLASH_START, FLASH_START + len(data), PAGE_SIZE):
                 self.dfu.erase_page(page)
             self.dfu.write(FLASH_START, data)
+            self.step("Checking what was written…")
             written = self.dfu.read(FLASH_START, len(data))
         except DfuError as e:   # unplugged or switched off partway (criterion 8)
             raise FlashError(f"{_FAILED} ({e})") from e
@@ -180,4 +194,21 @@ class Flasher:
             raise FlashError(f"Stopped partway. {_FAILED}") from None
         if written != data:   # criterion 7
             raise FlashError(_FAILED)
+        self.step("Restarting the NanoVNA…")
         self.dfu.leave()
+
+
+def running_now(connect, pause=time.sleep, tries=5) -> str:
+    """Criterion 10: once out of DFU mode the NanoVNA restarts and comes back as a serial port, which
+    takes a moment: ask it for its version."""
+    for attempt in range(tries):
+        try:
+            nano = connect(None)
+            try:
+                return f"Now running firmware {nano.ask('version')[0]}."
+            finally:
+                nano.close()
+        except DeviceError:
+            if attempt < tries - 1:
+                pause(1)
+    return "The NanoVNA didn't come back over USB: switch it off and on, then check its version."

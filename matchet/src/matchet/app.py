@@ -6,9 +6,12 @@ through pywebview's bridge (window.pywebview.api), so no other web page can reac
 pywebview loads only when a window opens, so tests and the command don't need it.
 """
 
+import hashlib
 import os
+import re
 import sys
 import threading
+import time
 import urllib.parse
 import urllib.request
 from datetime import datetime
@@ -28,6 +31,8 @@ from matchet.quiz import antenna_questions, cable_questions
 from matchet.restricted import restricted_notice
 from matchet.scan import MAX_POINTS
 from matchet.feedline import at_antenna, feedline_from
+from matchet.flasher import (DFU_STEPS, FLASH_SIZE, DfuError, FirmwareError, FlashError, Flasher, check_backup,
+                             check_firmware, running_now)
 from matchet.match import match_lines
 from matchet.report import through_coax as through_coax_lines
 from matchet.stock_screen import check_traces, stock_screen
@@ -106,11 +111,20 @@ class Api:
     everything else here is private (a leading underscore)."""
 
     def __init__(self, connect=connect_nanovna, ports=list_ports.comports, settings_path: Path | None = None,
-                 choose_file=None):
+                 choose_file=None, open_dfu=None, backups_dir: Path | None = None, pause=time.sleep):
         self._ports = ports
         # choose_file(kind "open" or "save", suggested name) -> path or None (cancelled); tests give a fake.
         self._choose_file = choose_file or self._window_dialog
         self._window = None  # set by _open_window, for its file dialogs
+        # The Firmware tab (flasher.py): the NanoVNA in DFU mode, where backups go (as `matchet flash`), the
+        # chosen file once it passed every check, and the backup a failed install left. The page never
+        # sends a path: Python keeps these between calls.
+        self._open_dfu = open_dfu or _open_usb_dfu
+        self._backups = backups_dir or Path.home() / "Documents" / "Matchet" / "NanoVNA backups"
+        self._pause = pause
+        self._firmware = None  # (name, bytes)
+        self._failed_backup = None
+        self._step = ""  # what the flasher is doing now, for the page to show
         # The app's own connection looks at the IDs the person approved when it connects (they can
         # change while the app runs); a connection given by a test is used as it is.
         self._connect = (lambda port: connect_nanovna(port, ports, self._approved())) \
@@ -299,14 +313,127 @@ class Api:
             return {**self._band_answer(measured, line, span), "opened": _cut_name(path.name)}
         return self._one_at_a_time(open_)
 
+    # --- The Firmware tab (docs/plans/firmware-and-flasher.md, "The app's Firmware tab") ---
+
+    def firmware_info(self) -> dict:
+        """The DFU steps (the command's text) and whether this is Windows, where DFU may need a driver."""
+        return {"ok": True, "steps": DFU_STEPS, "windows": sys.platform == "win32"}
+
+    def firmware_step(self) -> dict:
+        """What the flasher is doing now ("" when nothing): the page asks while an install runs."""
+        if refusal := self._left_page():
+            return refusal
+        return {"step": self._step}
+
+    def firmware_choose(self) -> dict:
+        """Choose a firmware file in the window's dialog and check it (criterion 4) before anything else:
+        {"ok": True, "file": {name, size, sha256}} (file None if cancelled), or {"ok": False, error, file}."""
+        def choose():
+            path = self._choose_file("firmware", "")
+            if not path:
+                return {"file": None}  # cancelled: a file chosen before stays chosen
+            self._firmware = None  # a new choice replaces the old one, even if it's refused
+            path = Path(path)
+            name = _cut_name(path.name)
+            if path.suffix.lower() != ".bin":
+                raise ValueError(f"Pick the firmware's .bin file, not {_cut_name(path.suffix) or 'a file with no type'}")
+            try:
+                with open(path, "rb") as file:
+                    data = file.read(FLASH_SIZE + 1)  # more than any firmware can be: never the whole of a huge file
+                    size = os.fstat(file.fileno()).st_size
+            except OSError as error:
+                raise ValueError(f"Couldn't open {name}: {error.strerror or error}") from None
+            shown_file = {"name": name, "size": size,
+                          "sha256": hashlib.sha256(data).hexdigest() if size == len(data) else ""}
+            try:
+                check_firmware(data if size == len(data) else data + b"\0")  # over the cap: too big, said so
+            except FirmwareError as error:
+                return {"ok": False, "error": str(error), "file": shown_file}
+            self._firmware = (name, data)
+            return {"file": shown_file}
+        return self._one_at_a_time(choose)
+
+    def firmware_install(self, sha256, source_known) -> dict:
+        """Install the chosen file: backup first, then write, check and restart (flasher.py). `sha256`: the
+        release's published checksum ("" for none); without it, `source_known` must be exactly True.
+        {"ok": True, installed, backup, running} or {"ok": False, error, backup, can_restore}."""
+        def install(flasher):
+            if self._firmware is None:
+                raise ValueError("Choose a firmware file first")
+            expected = _checksum(sha256)
+            if expected is None and source_known is not True:
+                raise ValueError("Tick \"I know where this file came from\", or paste the release's SHA-256")
+            name, data = self._firmware
+            check_firmware(data, expected)  # a wrong checksum: refused before any USB
+            backup = flasher().install(data, self._backups, expected)
+            return {"installed": name, "backup": str(backup), "running": running_now(self._connect, self._pause)}
+        return self._flashing(install)
+
+    def firmware_backup(self) -> dict:
+        """Save the NanoVNA's whole flash (program, settings, calibration); nothing is written to it."""
+        return self._flashing(lambda flasher: {"backup": str(flasher().backup(self._backups))})
+
+    def firmware_restore(self) -> dict:
+        """Put back a backup the flasher saved, chosen in the window's dialog (checked against its .sha256
+        before any USB). {"ok": True, restored, backup, running}, restored None if cancelled."""
+        def restore(flasher):
+            path = self._choose_file("backup", "")
+            if not path:
+                return {"restored": None}
+            return self._restore(flasher, Path(path))
+        return self._flashing(restore)
+
+    def firmware_restore_last(self) -> dict:
+        """Put back the backup a failed install took (the page doesn't name it: Python kept it)."""
+        def restore(flasher):
+            if self._failed_backup is None:
+                raise ValueError("There's no failed install to undo")
+            return self._restore(flasher, self._failed_backup)
+        return self._flashing(restore)
+
+    def _restore(self, flasher, path: Path) -> dict:
+        check_backup(path)
+        before = flasher().restore(path, backup_dir=self._backups)
+        self._failed_backup = None
+        return {"restored": _cut_name(path.name), "backup": str(before),
+                "running": running_now(self._connect, self._pause)}
+
+    def _flashing(self, work) -> dict:
+        """One flasher job under the one-NanoVNA lock: `work(flasher)` gets a function that opens the DFU
+        device (only when it gets that far). Flasher errors become the page's answer, with the backup a
+        failed write left; the step shown is cleared at the end."""
+        def flasher():
+            try:
+                return Flasher(self._open_dfu(), step=self._set_step)
+            except DfuError as error:
+                raise FlashError(f"{error} Nothing was changed.") from error
+
+        def run():
+            try:
+                return work(flasher)
+            except (FirmwareError, FlashError, DfuError, OSError) as error:
+                backup = getattr(error, "backup", None)
+                if backup is not None:
+                    self._failed_backup = Path(backup)
+                return {"ok": False, "error": str(error), "backup": None if backup is None else str(backup),
+                        "can_restore": backup is not None}
+            finally:
+                self._step = ""
+        return self._one_at_a_time(run)
+
+    def _set_step(self, text: str) -> None:
+        self._step = text
+
     def _window_dialog(self, kind: str, suggested: str) -> str | None:
-        """The window's own open or save dialog, .s1p files only."""
+        """The window's own dialog: "open" or "save" a .s1p sweep, or open a "firmware" or "backup" .bin."""
         import webview
 
         if self._window is None:
             raise ValueError("No window to show a file dialog in")
+        types = {"firmware": ("Firmware (*.bin)",), "backup": ("NanoVNA backup (*.bin)",)}.get(
+            kind, ("Touchstone (*.s1p)",))
         chosen = self._window.create_file_dialog(webview.SAVE_DIALOG if kind == "save" else webview.OPEN_DIALOG,
-                                                 save_filename=suggested, file_types=("Touchstone (*.s1p)",))
+                                                 save_filename=suggested, file_types=types)
         if not chosen:
             return None
         return chosen if isinstance(chosen, str) else chosen[0]  # backends answer a path or a list of them
@@ -578,6 +705,21 @@ class Api:
 def _quiz(questions) -> list[dict]:
     """The page's "Check yourself" questions, as plain dicts and lists for pywebview's bridge."""
     return [{"ask": q.ask, "choices": list(q.choices), "answer": q.answer, "why": q.why} for q in questions]
+
+
+def _open_usb_dfu():
+    """The NanoVNA in DFU mode over USB (usb_dfu.py), loaded only when the Firmware tab needs it."""
+    from matchet.usb_dfu import open_dfu
+    return open_dfu()
+
+
+def _checksum(text) -> str | None:
+    """A pasted SHA-256 (spaces and capitals allowed), None for none, or ValueError."""
+    if text is None or (isinstance(text, str) and not text.strip()):
+        return None
+    if not isinstance(text, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", text.strip()):
+        raise ValueError("That isn't a SHA-256: it's 64 hex digits (0-9, a-f), as in the release's SHA256SUMS.txt")
+    return text.strip().lower()
 
 
 def _file_safe(band: str) -> str:

@@ -16,7 +16,8 @@ from serial.tools import list_ports
 from matchet.antenna import TYPES
 from matchet.bands import BANDS, WIDE, band_range
 from matchet.device import DeviceError, NanoVNA, find_port
-from matchet.flasher import DfuError, FirmwareError, FlashError, Flasher, check_backup, check_firmware
+from matchet.flasher import (DFU_STEPS, DfuError, FirmwareError, FlashError, Flasher, check_backup, check_firmware,
+                             running_now)
 from matchet.balun import CONNECTIONS, RATIOS
 from matchet.measure import (PRESET_NAMES, SECONDS_PER_BAND, BandMeasurement, band_for_target, check_bands, measure_band,
                               measure_bands, measure_cable, measure_choke, measure_loss, measure_transformer)
@@ -264,13 +265,6 @@ def _flash(argv, connect, open_dfu) -> int:
         return 2
 
 
-DFU_STEPS = """Put the NanoVNA in DFU mode (its built-in installer):
-  1. Switch it off. Connect it to this computer by USB.
-  2. Push in and hold the jog switch, then switch the NanoVNA on.
-  3. Let go of the jog switch. The screen goes white: that's DFU mode.
-(Not from the NanoVNA's menu: on the 2.8" NanoVNA-H, entering DFU from the firmware can hang it.)"""
-
-
 def _wait_for_dfu_mode() -> None:
     """Criterion 1: say how, then wait for Enter. Ctrl-C or Ctrl-D there stops with nothing changed."""
     print(DFU_STEPS)
@@ -289,17 +283,5 @@ def _wait_for_dfu_mode() -> None:
 _pause = time.sleep
 
 
-def _running_now(connect, tries=5) -> str:
-    """Criterion 10: once out of DFU mode the NanoVNA restarts and comes back as a serial port, which
-    takes a moment: ask it for its version."""
-    for attempt in range(tries):
-        try:
-            nano = connect(None)
-            try:
-                return f"Now running firmware {nano.ask('version')[0]}."
-            finally:
-                nano.close()
-        except DeviceError:
-            if attempt < tries - 1:
-                _pause(1)
-    return "The NanoVNA didn't come back over USB: switch it off and on, then check its version."
+def _running_now(connect) -> str:
+    return running_now(connect, pause=_pause)  # _pause looked up now: the tests replace it
