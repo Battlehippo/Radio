@@ -110,10 +110,10 @@ The answer comes first. Indented lines explain the line above them.
 
 Matchet also comes as firmware for the **2.8" NanoVNA-H**, so the NanoVNA explains itself with no computer. It's built on [NanoVNA-D](https://github.com/DiSlord/NanoVNA-D) (GPL), in [Battlehippo/NanoVNA-D](https://github.com/Battlehippo/NanoVNA-D/tree/matchet-1.2.46), branch `matchet-1.2.46`, folder `matchet/`. Install it from the app's **Firmware** tab, which keeps a backup of what was there.
 
-- **Home:** Bands, Check all bands, Test transformer, Cable check, **SWR chart**, **Smith chart** and **Settings**, and the battery level (as NanoVNA-D reads it).
+- **Home:** Bands, Check all bands, Test balun, Cable check, **SWR chart**, **Smith chart** and **Settings**, and the battery level (as NanoVNA-D reads it).
 - **Bands:** pick a band for Tune (the best SWR, big, and which way to trim), its SWR chart or its Smith chart (with how much to trim for a dipole, vertical or end-fed), or **Calibrate**: open, short and load, and optionally a thru (a short cable between the ports, for port 2 tests), saved to the slot for that range (HF, VHF, UHF, LoRa/33cm, or the band alone). It checks each part against the others, says what a wrong one reads like, and shows what the slot holds before replacing it. Each sweep then uses the saved calibration that covers it.
 - **Check all bands:** sweeps every HF (or VHF/UHF) band in turn and lists each band's best SWR and which way it's off.
-- **Test transformer** and **Cable check:** the app's transformer and cable tests, on the NanoVNA.
+- **Test balun** and **Cable check:** the app's balun tests (transformer, choke, through loss direct or back to back) and cable test, on the NanoVNA. The choke and loss tests use PORT 2 and need a calibration with step 4 (THRU); without one they still run, with a red warning.
 - **SWR chart and Smith chart from Home:** any range from 600 Hz to 2.7 GHz (Start, Stop and Step), like the NanoVNA's own charts, with a cursor showing the frequency, SWR and R + jX.
 - **2:1 bandwidth** on every SWR chart: a green bar under the graph where the SWR is 2 or less, and how wide that is ("2:1 158 kHz", or "2:1 whole band").
 - **Settings:** touch calibration, and **Firmware update** to put the NanoVNA in DFU mode for the app's Firmware tab (it asks first), so you never need to open the case.
