@@ -70,7 +70,11 @@ For trimming an antenna: the preset's band sweeps over and over, each sweep upda
 
 ## Charts: acceptance criteria (user chose SWR + Smith, 2026-12-14)
 
-1. **Opens** from a preset's detail screen (Chart), sweeping the preset's range over and over, as Tune Mode.
+1. **Opens** from a preset's detail screen, sweeping the preset's range over and over, as Tune Mode.
+   Each chart has its own button there (user, 2026-12-15): "SWR chart" opens the SWR graph, "Smith chart"
+   the Smith chart; the switch on the chart stays. The detail screen's jog order: Back, Tune, SWR chart,
+   Smith chart, Calibrate (Calibrate full width on a third row above the charts). Antenna Check's rows
+   still open the SWR graph.
 2. **SWR graph:** the sweep across, SWR 1 to 5 up (higher clipped at the top), grid lines at SWR 1.5, 2
    and 3 with their labels, and the band's own edges marked.
 3. **Smith chart:** the outer circle, the resistance line, the r = 1 circle (50 ohm), and the SWR 2 circle;
