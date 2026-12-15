@@ -486,7 +486,7 @@ def test_a_finished_calibration_is_not_called_unfinished_later():
 
 
 # --- both ports: isolation and thru after the load, for the S21 tests (nanovna.com calibration page,
-# read 2026-11-17: open, short, load, isoln, thru, done; with one load, it stays on CH0 for isoln) ---
+# read 2026-11-17: open, short, load, isoln, thru, done; with one load, it stays on PORT 1 for isoln) ---
 
 BOTH = ("open", "short", "load", "isoln", "thru")
 
@@ -1047,7 +1047,7 @@ def test_choke_waits_its_turn():
 
 def test_choke_with_nothing_arriving_is_a_message():
     answer = Api(connect=lambda port: choke_nano(float("inf"))).choke(True)
-    assert answer["ok"] is False and "between CH0 and CH1" in answer["error"]
+    assert answer["ok"] is False and "between PORT 1 and PORT 2" in answer["error"]
 
 
 @pytest.mark.parametrize("band, steps, reminds", [

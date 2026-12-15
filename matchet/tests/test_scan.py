@@ -141,7 +141,7 @@ def test_bad_settings_reply_stops_before_scanning():
     assert nano.link.written == [b"sweep\r"]
 
 
-# --- S21: CH0 to CH1 (scan mask 5: frequency and S21) --------------------------------------------
+# --- S21: PORT 1 to PORT 2 (scan mask 5: frequency and S21) --------------------------------------------
 
 SCAN_S21 = b"scan 7000000 7300000 11 5"
 GOOD_S21 = [f"{7_000_000 + 30_000 * i} 0.1 -0.05".encode() for i in range(11)]

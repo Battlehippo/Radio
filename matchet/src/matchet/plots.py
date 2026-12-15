@@ -41,9 +41,9 @@ STYLE = """
   .target-label { fill: #666; }
   .ham-band { fill: #2e7d32; fill-opacity: 0.12; }
   .under-2 { fill: #2e7d32; fill-opacity: 0.14; }
-  .under-3 { fill: #b26a00; fill-opacity: 0.12; }
-  .three-to-one { stroke: #b26a00; stroke-dasharray: 5 4; fill: none; }
-  .note-3 { fill: #b26a00; }
+  .under-3 { fill: #9c5c00; fill-opacity: 0.12; }
+  .three-to-one { stroke: #9c5c00; stroke-dasharray: 5 4; fill: none; }
+  .note-3 { fill: #9c5c00; }
 """
 
 
@@ -155,8 +155,8 @@ def smith_svg(readings: list[Reading], standalone: bool = True, cable: bool = Fa
         f'<circle class="swr-2" cx="{CX}" cy="{CY}" r="{R / 3:.4f}"/>',  # inside: SWR under 2
         _polyline("trace", pts),
         *([] if cable else [f'<circle class="best" cx="{bx:.4f}" cy="{by:.4f}" r="4"/>']),
-        f'<text x="{CX - R}" y="{CY - 6}" text-anchor="start">short</text>',
-        f'<text x="{CX + R}" y="{CY - 6}" text-anchor="end">open</text>',
+        f'<text x="{CX - R + 4}" y="{CY - 6}" text-anchor="start">short</text>',
+        f'<text x="{CX + R - 4}" y="{CY - 6}" text-anchor="end">open</text>',
         f'<text x="{CX}" y="{CY - R - 8}" text-anchor="middle">+jX (inductive)</text>',
         f'<text x="{CX}" y="{CY + R + 18}" text-anchor="middle">-jX (capacitive)</text>',
         *(f'<text x="10" y="{SIZE + 16 + 18 * i}">{line}</text>'

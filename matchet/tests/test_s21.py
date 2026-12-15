@@ -1,4 +1,4 @@
-"""S21: how much of the signal sent out of CH0 arrives at CH1, as through loss in dB."""
+"""S21: how much of the signal sent out of PORT 1 arrives at PORT 2, as through loss in dB."""
 
 import math
 

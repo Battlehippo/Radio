@@ -117,21 +117,21 @@
     </form>
     <p id="balun-hint" class="hint">Tests an unun or voltage balun on its own. Take the antenna wire off, put a resistor
       of 50 times the ratio across its output with short leads (2450 ohms for a 49:1, 50 ohms for a 1:1), and connect
-      its input to CH0. Leave Resistor empty if yours is exactly that, or type what you used. Sweeps 1.8 to 54 MHz,
+      its input to PORT 1. Leave Resistor empty if yours is exactly that, or type what you used. Sweeps 1.8 to 54 MHz,
       outside the ham bands. Never connect a radio to the NanoVNA: its ports take milliwatts.</p>
     <!-- The common-mode wiring for a series-through (S21) choke measurement (K6JCA, 2020-07). -->
     <p id="choke-hint" class="hint" hidden>Tests how well a current balun (a choke) blocks current on the outside of
       the coax. Calibrate first on the Calibrate tab: HF wide, with Both ports ticked. Take the balun off the antenna
-      and the coax. Join its two input terminals (an SO-239's centre pin and shell) and wire them to CH0's centre pin;
-      join its two output terminals and wire them to CH1's centre pin; then connect the outer shells of CH0 and CH1
+      and the coax. Join its two input terminals (an SO-239's centre pin and shell) and wire them to PORT 1's centre pin;
+      join its two output terminals and wire them to PORT 2's centre pin; then connect the outer shells of PORT 1 and PORT 2
       with a short wire. Keep every wire short. Sweeps 1.8 to 54 MHz, outside the ham bands. Never connect a radio
       to the NanoVNA: its ports take milliwatts.</p>
     <p id="loss-hint" class="hint" hidden>Measures how much signal is lost passing through. Calibrate first on the
       Calibrate tab: HF wide, with Both ports ticked. One item, direct: for a 1:1 balun, a cable or a filter. Its
-      input goes to CH0 and its output to CH1 (a balun's two output terminals to CH1's centre pin and shell, with
+      input goes to PORT 1 and its output to PORT 2 (a balun's two output terminals to PORT 2's centre pin and shell, with
       short leads). Two transformers back to back: for a pair of identical transformers, such as two 49:1s. Join
-      their high-impedance sides terminal to terminal with short wires, then one's coax side to CH0 and the other's
-      to CH1. Sweeps 1.8 to 54 MHz, outside the ham bands. Never connect a radio to the NanoVNA: its ports take
+      their high-impedance sides terminal to terminal with short wires, then one's coax side to PORT 1 and the other's
+      to PORT 2. Sweeps 1.8 to 54 MHz, outside the ham bands. Never connect a radio to the NanoVNA: its ports take
       milliwatts.</p>
   </section>
   <section id="calibrate-panel" role="tabpanel" aria-labelledby="tab-calibrate" hidden>
@@ -141,7 +141,7 @@
       <label for="cal-band">Band to calibrate</label> <select id="cal-band"></select>
       <!-- HF wide only: the NanoVNA keeps sweeping 1.8-54 MHz after calibrating. -->
       <label id="cal-wide" class="confirm" hidden><input id="cal-no-antenna" type="checkbox"> No antenna connected</label>
-      <!-- Adds isolation and thru, for tests that measure what reaches CH1 (S21). -->
+      <!-- Adds isolation and thru, for tests that measure what reaches PORT 2 (S21). -->
       <label><input id="cal-both" type="checkbox"> Both ports</label>
       <button id="cal-step" type="submit" disabled>Measure open</button>  <!-- needs a band and Python -->
     </form>
@@ -149,9 +149,9 @@
     <p id="cal-partway" class="hint" hidden></p>  <!-- during short and load: how to stop partway -->
     <p id="cal-hint" class="hint">Calibrating shows the NanoVNA what its own connector and cable look like, so it can
       take them out of every measurement. Use the calibration kit that came with it (open, short and 50-ohm load),
-      screwed onto CH0, the port you measure antennas on, with any adapter or jumper you'll measure through. The new
+      screwed onto PORT 1, the port you measure antennas on, with any adapter or jumper you'll measure through. The new
       calibration covers only the band (or HF wide range) you choose, and isn't saved in the NanoVNA. Tick Both
-      ports to add two steps for CH1, the port that measures what gets through something.</p>
+      ports to add two steps for PORT 2, the port that measures what gets through something.</p>
   </section>
   <section id="firmware-panel" role="tabpanel" aria-labelledby="tab-firmware" hidden>
     <!-- Installs firmware on a 2.8" NanoVNA-H in DFU mode (flasher.py, as `matchet flash`): a backup of the

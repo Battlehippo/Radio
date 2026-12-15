@@ -278,7 +278,7 @@ class ChokeMeasurement:
 
 def measure_choke(no_antenna: bool, connect, port: str | None = None, names: dict[str, str] = COMMAND_NAMES,
                   calibrated: bool = False) -> ChokeMeasurement:
-    """A current balun's choking on each band, in series between CH0 and CH1. Wide, like the
+    """A current balun's choking on each band, in series between PORT 1 and PORT 2. Wide, like the
     transformer test, so only when no_antenna is exactly True (T5). `calibrated`: calibrated with
     both ports over the sweep here. The NanoVNA's own status says whether S21 is corrected at all."""
     throughs, thru = _two_port_sweep(no_antenna, connect, port, names, "The choke test", "the choke")
@@ -295,7 +295,7 @@ class LossMeasurement:
 
 def measure_loss(no_antenna: bool, connection: str, connect, port: str | None = None,
                  names: dict[str, str] = COMMAND_NAMES, calibrated: bool = False) -> LossMeasurement:
-    """Through loss on each band: one item between CH0 and CH1 ("direct"), or two identical
+    """Through loss on each band: one item between PORT 1 and PORT 2 ("direct"), or two identical
     transformers back to back ("back-to-back"). Gated and calibrated as for measure_choke."""
     if connection not in balun.CONNECTIONS:
         raise ValueError(f"The connection must be direct or back-to-back, got {shown(connection)}")
@@ -308,7 +308,7 @@ def _two_port_sweep(no_antenna, connect, port, names, test: str, item: str) -> t
     """S21 over the wide sweep, and whether the NanoVNA's calibration includes a thru."""
     if no_antenna is not True:
         raise ValueError(f"{test} sweeps {balun.START_HZ / 1e6:g} to {balun.STOP_HZ / 1e6:g} MHz, "
-                         f"outside the ham bands. Take {item} off the antenna, wire it between CH0 and CH1, "
+                         f"outside the ham bands. Take {item} off the antenna, wire it between PORT 1 and PORT 2, "
                          f"then {names['no_antenna']}.")
     nano = connect(port)
     try:

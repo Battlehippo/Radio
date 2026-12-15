@@ -1,4 +1,4 @@
-"""The through-loss test: one item between CH0 and CH1 (direct), or two identical transformers back
+"""The through-loss test: one item between PORT 1 and PORT 2 (direct), or two identical transformers back
 to back. Loss in dB is -20 log10 |S21| (s21.py); readings here are made up from a loss in dB, so each
 expected value is the one the reading was made from."""
 
@@ -54,7 +54,7 @@ def test_the_limits_are_on_the_pairs_total_not_each_half():
 
 
 def test_nothing_arriving_anywhere_is_an_error():
-    with pytest.raises(ValueError, match="between CH0 and CH1"):
+    with pytest.raises(ValueError, match="between PORT 1 and PORT 2"):
         analyze_loss(sweep(lambda hz: math.inf), "direct")
 
 

@@ -19,7 +19,7 @@ ALLOWED = {
     "data",  # data 0: S11 of the last sweep
 }
 # cal STEP: forget the calibration in memory, measure one standard, or work out and apply the new one.
-# isoln and thru are the two-port steps (CH0 to CH1). `cal` alone only prints the status.
+# isoln and thru are the two-port steps (PORT 1 to PORT 2). `cal` alone only prints the status.
 CAL_STEPS = ("reset", "open", "short", "load", "isoln", "thru", "done")
 
 

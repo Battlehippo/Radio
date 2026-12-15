@@ -162,9 +162,9 @@ def _balun(argv: list[str], connect) -> int:
         prog="matchet balun",
         description="Test an unun or voltage balun: a resistor of 50 x the ratio on its output (2450 ohms for a "
                     "49:1), the NanoVNA on its input. Shows its SWR on each band from 160 m to 6 m. Or, with "
-                    "--choke, a current balun's choking: the choke between CH0 and CH1, after calibrating "
+                    "--choke, a current balun's choking: the choke between PORT 1 and PORT 2, after calibrating "
                     "with both ports. Or, with --loss, through loss: one item, or two identical transformers "
-                    "back to back, between CH0 and CH1.")
+                    "back to back, between PORT 1 and PORT 2.")
     test = parser.add_mutually_exclusive_group(required=True)
     test.add_argument("--ratio", help=f"the transformer's ratio: {', '.join(RATIOS)}")
     test.add_argument("--choke", action="store_true",

@@ -568,7 +568,7 @@ def choke_report(r: ChokeResult, calibrated: bool = False, thru: bool = True) ->
         "  The wires to the choke add stray capacitance, which makes the high bands read lower than the",
         "  choke really is: keep them short.",
         "", f"What the NanoVNA measured: {POINTS} frequencies from {_mhz(START_HZ)} to {_mhz(STOP_HZ)} MHz,",
-        "  through the choke from CH0 to CH1.",
+        "  through the choke from PORT 1 to PORT 2.",
     ]
     return "\n".join(lines + _two_port_note(calibrated, thru)) + "\n"
 
@@ -617,7 +617,7 @@ def loss_report(r: LossResult, calibrated: bool = False, thru: bool = True) -> s
                   "  A step-up transformer such as a 49:1 alone reflects most of the signal and reads as a big",
                   "  loss; test it with a resistor (the transformer test) or as a back to back pair."]
     lines += ["", f"What the NanoVNA measured: {POINTS} frequencies from {_mhz(START_HZ)} to {_mhz(STOP_HZ)} MHz,",
-              f"  through the {'pair' if pair else 'item'} from CH0 to CH1."]
+              f"  through the {'pair' if pair else 'item'} from PORT 1 to PORT 2."]
     return "\n".join(lines + _two_port_note(calibrated, thru)) + "\n"
 
 

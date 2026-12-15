@@ -1,5 +1,5 @@
 """Two balun tests: a transformer (unun or voltage balun) with a resistor on its output, port 1 on its input;
-and a choke (current balun) in series between CH0 and CH1 (bottom of the file).
+and a choke (current balun) in series between PORT 1 and PORT 2 (bottom of the file).
 
 An ideal n:1 transformer with a resistor R on its output looks like R / n at its input. With
 R = 50 x n (2450 ohms on a 49:1, 50 ohms on a 1:1) the NanoVNA should see 50 ohms, so the SWR it
@@ -63,7 +63,7 @@ def analyze_transformer(readings: list[Reading], ratio: str, resistor_ohms: floa
     return TransformerResult(ratio, resistor_ohms, ideal_swr(ratio, resistor_ohms), bands)
 
 
-# --- the choke test: a current balun in series between CH0 and CH1 (S21) ----------------------------
+# --- the choke test: a current balun in series between PORT 1 and PORT 2 (S21) ----------------------------
 # A series impedance Z between two 50-ohm ports passes S21 = 2 x 50 / (2 x 50 + Z), so
 # Z = 2 x 50 x (1 - S21) / S21: K6JCA's series-through method (k6jca.blogspot.com, 2020-07).
 # Choking guidelines (all read 2026-11-17):
@@ -109,10 +109,10 @@ def choke_rating(z: complex, loss_db: float) -> str:
 
 def _band_middles(throughs: list, what: str):
     """(band, the sweep point nearest its middle) for each HF band; an error if nothing arrived at all
-    (an unconnected CH1 reads like a perfect choke, or a huge loss)."""
+    (an unconnected PORT 2 reads like a perfect choke, or a huge loss)."""
     if all(t.loss_db > DEEPEST_DB for t in throughs):
-        raise ValueError(f"Almost nothing arrives at CH1 across the whole sweep (over {DEEPEST_DB:g} dB down). "
-                         f"Is the {what} connected between CH0 and CH1, as the wiring shows?")
+        raise ValueError(f"Almost nothing arrives at PORT 2 across the whole sweep (over {DEEPEST_DB:g} dB down). "
+                         f"Is the {what} connected between PORT 1 and PORT 2, as the wiring shows?")
     for band in HF_BANDS:
         low, high = BANDS[band]
         yield band, min(throughs, key=lambda t: abs(t.hz - (low + high) / 2))

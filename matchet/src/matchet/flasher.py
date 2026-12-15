@@ -9,11 +9,13 @@ from pathlib import Path
 from matchet.device import DeviceError
 
 # Shown by `matchet flash` and the app's Firmware tab alike.
-DFU_STEPS = """Put the NanoVNA in DFU mode (its built-in installer):
+DFU_STEPS = """Put the NanoVNA in DFU mode (its built-in installer), connected to this computer by USB.
+Running Matchet's firmware: Settings, then Firmware update, then Enter. The screen goes white.
+Any firmware:
   1. Switch it off. Connect it to this computer by USB.
   2. Push in and hold the jog switch, then switch the NanoVNA on.
   3. Let go of the jog switch. The screen goes white: that's DFU mode.
-(Not from the NanoVNA's menu: on the 2.8" NanoVNA-H, entering DFU from the firmware can hang it.)"""
+(With other firmware use the jog switch, not its menu: on the 2.8" NanoVNA-H that can hang it.)"""
 
 # The STM32F072's 128 KB of flash: the program gets the first 96 KB; NanoVNA-D keeps its settings and
 # calibration in the last 32 KB (hardware.h SAVE_CONFIG_ADDR / SAVE_PROP_CONFIG_ADDR, and flash0/flash7
