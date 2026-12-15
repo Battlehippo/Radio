@@ -33,7 +33,7 @@ def scan(nano: NanoVNA, start_hz: int, stop_hz: int, points: int) -> list[Readin
 
 
 def scan_s21(nano: NanoVNA, start_hz: int, stop_hz: int, points: int) -> list[Through]:
-    """Like scan, but what arrives at CH1."""
+    """Like scan, but what arrives at PORT 2."""
     return _scan(nano, start_hz, stop_hz, points, FREQUENCY_AND_S21, through)
 
 

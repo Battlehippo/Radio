@@ -167,6 +167,13 @@ def test_smith_known_points():
     assert [c for p in pts for c in p] == pytest.approx([c for p in expected for c in p])
 
 
+def test_smith_edge_labels_sit_inside_the_circle():
+    # On the edge itself the circle's line runs through the word and its end is cut off (UI review 2026-12-15).
+    root, cx, cy, r = smith(antenna(7_150_000, 60_000))
+    labels = {t.text: float(t.get("x")) for t in root.iter("{http://www.w3.org/2000/svg}text") if t.text in ("short", "open")}
+    assert labels["short"] >= cx - r + 3 and labels["open"] <= cx + r - 3
+
+
 def test_smith_trace_stays_inside_the_edge():
     root, cx, cy, r = smith(antenna(7_150_000, 60_000) + [reading(7_400_000, complex(1.03, 0))])  # noise over 1
     for x, y in points(find(root, "polyline", "trace")[0]):

@@ -50,7 +50,7 @@ _FIELDS = {"no_antenna": "tick No antenna connected", "vf": "Velocity factor", "
 WIDE = "wide"
 CAL_ORDER = ("open", "short", "load")
 # Both ports adds the S21 steps, in the order nanovna.com's calibration page gives (read 2026-11-17):
-# isolation (the load on CH0, and a second one on CH1 if you have it), then a thru from CH0 to CH1.
+# isolation (the load on PORT 1, and a second one on PORT 2 if you have it), then a thru from PORT 1 to PORT 2.
 CAL_ORDER_BOTH = (*CAL_ORDER, "isoln", "thru")
 # A calibration step answers only after the NanoVNA has swept the standard once, at 100 Hz
 # bandwidth or narrower (hugen79/NanoVNA-H cal_collect, read 2026-11-15): slower than a reply.
@@ -517,7 +517,7 @@ class Api:
         return self._one_at_a_time(measure)
 
     def choke(self, no_antenna) -> dict:
-        """Test a current balun's choking, in series between CH0 and CH1 (a wide sweep: only when
+        """Test a current balun's choking, in series between PORT 1 and PORT 2 (a wide sweep: only when
         no_antenna is exactly true); answers {"ok": True, report} or {"ok": False, error}."""
         def measure():
             measured = measure_choke(no_antenna, self._connect, names=_FIELDS,
@@ -527,7 +527,7 @@ class Api:
 
     def loss(self, no_antenna, connection) -> dict:
         """Test through loss: one item ("direct") or two identical transformers ("back-to-back")
-        between CH0 and CH1 (a wide sweep: only when no_antenna is exactly true); answers
+        between PORT 1 and PORT 2 (a wide sweep: only when no_antenna is exactly true); answers
         {"ok": True, report} or {"ok": False, error}."""
         def measure():
             measured = measure_loss(no_antenna, connection, self._connect, names=_FIELDS,
@@ -565,7 +565,7 @@ class Api:
                 if expected[0] != band:
                     raise ValueError(f"This calibration is for {expected[0]}. Start with the open standard to calibrate {band}")
                 if expected[2] != both_ports:
-                    raise ValueError(f"This calibration is for {'both ports' if expected[2] else 'CH0 only'}. "
+                    raise ValueError(f"This calibration is for {'both ports' if expected[2] else 'PORT 1 only'}. "
                                      "Start with the open standard to change that")
                 if expected[1] != step:
                     raise ValueError(f"Measure the {'isolation' if expected[1] == 'isoln' else expected[1]} next")

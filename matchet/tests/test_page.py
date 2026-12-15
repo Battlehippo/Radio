@@ -339,7 +339,7 @@ def test_no_stop_partway_note_before_or_after(app: Page):
 def test_calibrating_names_the_port_and_says_off_and_on_once(app: Page):
     calibrate_tab(app)
     app.get_by_label("Band to calibrate").select_option("40m")
-    expect(app.locator("#calibrate-panel")).to_contain_text("CH0")
+    expect(app.locator("#calibrate-panel")).to_contain_text("PORT 1")
     expect(app.locator("#cal-hint")).not_to_contain_text("off and on")
 
 
@@ -730,11 +730,11 @@ def test_calibrating_both_ports_walks_through_five_steps(app: Page):
     for name in ("open", "short", "load"):
         app.get_by_role("button", name=f"Measure {name}").click()
     expect(step).to_contain_text("Step 4 of 5")
-    expect(step).to_contain_text("CH1")                    # where the second load goes, if you have one
+    expect(step).to_contain_text("PORT 2")                    # where the second load goes, if you have one
     expect(step).to_contain_text("only one load")          # and what to do if you don't
     app.get_by_role("button", name="Measure isolation").click()
     expect(step).to_contain_text("Step 5 of 5")
-    expect(step).to_contain_text("CH0 to CH1")
+    expect(step).to_contain_text("PORT 1 to PORT 2")
     app.get_by_role("button", name="Measure thru").click()
     expect(step).to_contain_text("Calibrated both ports for 40m")
     assert app.evaluate("window.__calCalls") == [["40m", s] for s in ("open", "short", "load", "isoln", "thru")]
@@ -1178,7 +1178,7 @@ def test_no_check_yourself_box_on_the_balun_tab(app: Page):
     expect(app.get_by_label(SHOW_QUIZ)).to_be_hidden()
 
 
-# --- the Balun tab: the choke test (a current balun between CH0 and CH1) -----------------------------
+# --- the Balun tab: the choke test (a current balun between PORT 1 and PORT 2) -----------------------------
 
 def choke_mode(app: Page):
     panel = balun_tab(app)
@@ -1193,7 +1193,7 @@ def test_choosing_choke_swaps_the_fields_button_and_hint(app: Page):
     expect(app.get_by_role("button", name="Test choke")).to_be_visible()
     expect(app.locator("#balun-hint")).to_be_hidden()
     hint = app.locator("#choke-hint")
-    for words in ("CH0", "CH1", "Both ports", "1.8 to 54 MHz", "Never connect a radio"):
+    for words in ("PORT 1", "PORT 2", "Both ports", "1.8 to 54 MHz", "Never connect a radio"):
         expect(hint).to_contain_text(words)
     app.get_by_label("What to test").select_option("Transformer")
     expect(app.get_by_label("Ratio")).to_be_visible()
@@ -1217,11 +1217,11 @@ def test_a_choke_test_shows_the_report_with_no_plots_then_clears_the_box(app: Pa
 
 
 def test_a_choke_error_is_shown_and_the_box_clears_too(app: Page):
-    app.evaluate('window.__chokeAnswer = {ok: false, error: "Almost nothing arrives at CH1"}')
+    app.evaluate('window.__chokeAnswer = {ok: false, error: "Almost nothing arrives at PORT 2"}')
     panel = choke_mode(app)
     panel.get_by_label("No antenna connected").check()
     app.get_by_role("button", name="Test choke").click()
-    expect(app.get_by_role("alert")).to_have_text("Almost nothing arrives at CH1")
+    expect(app.get_by_role("alert")).to_have_text("Almost nothing arrives at PORT 2")
     expect(panel.get_by_label("No antenna connected")).not_to_be_checked()
 
 
@@ -1339,7 +1339,7 @@ def test_choosing_through_loss_shows_connected_its_button_and_hint(app: Page):
     expect(app.locator("#balun-hint")).to_be_hidden()
     expect(app.locator("#choke-hint")).to_be_hidden()
     hint = app.locator("#loss-hint")
-    for words in ("CH0", "CH1", "Both ports", "back to back", "1:1", "1.8 to 54 MHz", "Never connect a radio"):
+    for words in ("PORT 1", "PORT 2", "Both ports", "back to back", "1:1", "1.8 to 54 MHz", "Never connect a radio"):
         expect(hint).to_contain_text(words)
     app.get_by_label("What to test").select_option("Choke")
     expect(app.get_by_label("Connected", exact=True)).to_be_hidden()

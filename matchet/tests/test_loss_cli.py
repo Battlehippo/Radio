@@ -43,4 +43,4 @@ def test_back_to_back_reads_the_calibration_sweeps_and_halves(capsys):
 def test_nothing_arriving_is_an_error(capsys):
     nano, link = fake_nano(sweep(lambda hz: math.inf))
     code, out, err, _ = run(capsys, ["--no-antenna", "--loss", "direct"], nano)
-    assert code == 2 and out == "" and "between CH0 and CH1" in err and link.closed
+    assert code == 2 and out == "" and "between PORT 1 and PORT 2" in err and link.closed

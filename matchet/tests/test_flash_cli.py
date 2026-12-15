@@ -72,6 +72,8 @@ def test_it_says_how_to_enter_dfu_mode_and_waits_before_opening_it(capsys, tmp_p
     code, out, err, opened = run(capsys, [str(firmware_file), "--backups", str(tmp_path / "b")])
     assert code == 0
     assert "hold the jog switch" in out and "screen goes white" in out
+    assert "Settings, then Firmware update" in out  # Matchet's own firmware has a way in from its menu
+    assert "Not from the NanoVNA's menu" not in out  # true only of other firmware: it says so now
     assert len(enter_pressed) == 1 and opened == ["dfu"]
 
 

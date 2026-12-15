@@ -10,8 +10,9 @@
   --grid: #e6eaee;
   --trace: #1f4fa3;
   --good: #2e7d32;
-  --tuner: #b26a00;
+  --tuner: #9c5c00;  /* 5.3:1 on the panel (WCAG AA); #b26a00 was 4.24:1 */
   --best: #c62828;
+  --off: #dde1e6;  /* a disabled button */
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -25,6 +26,7 @@
     --good: #6cc070;
     --tuner: #e0a040;
     --best: #ff7a70;
+    --off: #2c323a;
   }
 }
 
@@ -44,10 +46,13 @@ select, input, button { font: inherit; color: var(--ink); background: var(--pane
   border-radius: 4px; padding: 0.3rem 0.5rem; }
 button { background: var(--trace); color: var(--panel); border-color: var(--trace); padding: 0.3rem 1.1rem; cursor: pointer; }
 #target, #antenna-length { width: 9em; }
-button:disabled { opacity: 0.55; cursor: progress; }
+/* Disabled: grey, so it can't be taken for an enabled button in a paler blue. */
+button:disabled { background: var(--off); color: var(--muted); border-color: var(--off); cursor: progress; }
 :focus-visible { outline: 2px solid var(--trace); outline-offset: 2px; }
-#live { background: var(--panel); color: var(--trace); }
-[role="tablist"] { display: flex; gap: 0.25rem; }
+/* One filled main action per form; the rest outlined (docs/plans/ui-review.md). */
+#live:enabled, #open-sweep:enabled, #save-sweep:enabled, #fw-backup:enabled, #fw-restore:enabled,
+#fw-restore-last:enabled, #all-hf:enabled, #port-forget:enabled { background: var(--panel); color: var(--trace); }
+[role="tablist"] { display: flex; flex-wrap: wrap; gap: 0.25rem; }
 [role="tab"] { background: var(--panel); color: var(--muted); border-color: var(--rule); }
 [role="tab"][aria-selected="true"] { background: var(--trace); color: var(--panel); border-color: var(--trace); }
 [role="tabpanel"] { margin-top: 0.75rem; }
@@ -61,12 +66,18 @@ button:disabled { opacity: 0.55; cursor: progress; }
 #connection.connected::before { color: var(--good); }
 #connection.missing { color: var(--best); }
 #quiz-option { margin: 0.6rem 0 0; font-size: 0.9rem; }
-#status { color: var(--muted); min-height: 1.4em; margin: 0.6rem 0 0; }
+#status { color: var(--muted); margin: 0.6rem 0 0; }
+#status:empty { margin: 0; }  /* no gap while there's nothing to say; kept in the page, so a screen reader
+                                still announces it when it fills (a live region hidden with display: none isn't) */
 #error { color: var(--best); margin: 0.2rem 0 0; font-weight: 600; }
 #error:empty { display: none; }
 
+/* The answer first, then the charts (docs/plans/ui-review.md): side by side when the result column is wide,
+   one above the other when it's narrow (the default window's two columns), so their labels stay readable. */
+main { display: flex; flex-direction: column; container-type: inline-size; }
+main > #report { order: -1; margin-top: 0; }
 .plots { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 1rem; margin-top: 0.75rem; }
-@media (max-width: 760px) { .plots { grid-template-columns: minmax(0, 1fr); } }
+@container (max-width: 760px) { .plots { grid-template-columns: minmax(0, 1fr); } }
 figure { margin: 0; background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 0.5rem; }
 figure:empty { display: none; }
 figure svg { display: block; width: 100%; height: auto; }
@@ -76,6 +87,10 @@ figure svg { display: block; width: 100%; height: auto; }
 #report, #detail-text { font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 #report:empty { display: none; }
 #report .explain, #detail-text .explain { color: var(--muted); }
+/* The answer: the report's first line, large and in the body font (the rest stays monospace: its band
+   tables line up in columns). */
+#report .headline { display: block; font: 600 1.35rem/1.3 -apple-system, "Segoe UI", system-ui, sans-serif;
+  white-space: normal; margin-bottom: 0.5rem; color: var(--ink); }
 #detail summary { cursor: pointer; color: var(--muted); }
 #detail-text { margin: 0.6rem 0 0; }
 #quiz { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 0.9rem 1rem; margin: 1rem 0 0; }
@@ -123,24 +138,35 @@ svg .note-3 { fill: var(--tuner); }
 #nanovna-svg .stock-marker { fill: #ffffff; }
 #nanovna-screen:focus-visible { outline: 2px solid #ffff00; }
 
-/* Three columns: tools, result, and the NanoVNA screen (its column is empty while it's hidden). */
+/* Three columns when there's room: tools, result, and the NanoVNA screen (its column is empty while it's
+   hidden); two at the app's default 1100 px window (the screen goes under the result); one when narrow. */
 #layout { display: grid; grid-template-columns: minmax(18rem, 24rem) minmax(0, 1fr) auto; gap: 1.5rem;
           align-items: start; margin-top: 1rem; }
 #layout > #nanovna-screen { width: 30rem; position: sticky; top: 1rem; }
 #tools-column #quick:not([hidden]) { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; }
 /* The current band: outlined and inverted, so it doesn't rely on color alone. */
-#quick button { background: var(--panel); color: var(--trace); }
+#quick button:enabled { background: var(--panel); color: var(--trace); }
 #quick button[aria-pressed="true"] { background: var(--trace); color: var(--panel); outline: 2px solid var(--ink); outline-offset: 1px; }
 /* Each form as two columns, label then field. Spans that group pairs dissolve into the grid (not hidden
-   ones: display would undo hidden); checkboxes, fieldsets and notes take a whole row. */
+   ones: display would undo hidden). Checkboxes and the notes under a field sit in the field column;
+   fieldsets and paragraphs take a whole row. Drop-downs are as wide as their choices. */
 #tools-column form { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.5rem 0.75rem;
                      align-items: center; }
 #tools-column form > span:not([hidden]):not([role]) { display: contents; }
-#tools-column form label:has(input[type="checkbox"]), #tools-column form > fieldset,
-#tools-column form > span[role], #tools-column form > p { grid-column: 1 / -1; }
-#tools-column form > button { justify-self: start; }
+#tools-column form label:has(input[type="checkbox"]), #tools-column form > span[role] { grid-column: 2; }
+#tools-column form > fieldset, #tools-column form > p { grid-column: 1 / -1; }
+#tools-column form > span.note { font-size: 0.85rem; color: var(--muted); margin-top: -0.3rem; }
+#tools-column form > span.note:empty { display: none; }
+#tools-column form select, #tools-column form > button { justify-self: start; max-width: 100%; }
+/* The band groups: a small title over each, no browser groove border. */
+#quick fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.25rem; align-items: center; }
+#quick legend { float: left; width: 100%; padding: 0; margin-bottom: 0.2rem; font-size: 0.85rem; color: var(--muted); }
 #result-column > :first-child { margin-top: 0; }
-@media (max-width: 1100px) {
+@media (max-width: 1399px) {
+  #layout { grid-template-columns: minmax(18rem, 24rem) minmax(0, 1fr); }
+  #layout > #nanovna-screen { grid-column: 2; width: auto; max-width: 40rem; position: static; }
+}
+@media (max-width: 760px) {
   #layout { grid-template-columns: minmax(0, 1fr); }
-  #layout > #nanovna-screen { width: auto; max-width: 40rem; position: static; }
+  #layout > #nanovna-screen { grid-column: auto; }
 }

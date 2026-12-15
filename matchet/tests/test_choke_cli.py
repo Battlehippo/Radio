@@ -61,7 +61,7 @@ def test_no_thru_in_the_calibration_is_a_loud_warning(capsys):
 def test_nothing_arriving_is_an_error(capsys):
     nano, link = fake_nano(sweep(lambda hz: math.inf))
     code, out, err, _ = run(capsys, ["--no-antenna", "--choke"], nano)
-    assert code == 2 and out == "" and "between CH0 and CH1" in err and link.closed
+    assert code == 2 and out == "" and "between PORT 1 and PORT 2" in err and link.closed
 
 
 def test_a_garbled_calibration_status_is_an_error_before_sweeping(capsys):

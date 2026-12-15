@@ -111,7 +111,7 @@ The answer comes first. Indented lines explain the line above them.
 Matchet also comes as firmware for the **2.8" NanoVNA-H**, so the NanoVNA explains itself with no computer. It's built on [NanoVNA-D](https://github.com/DiSlord/NanoVNA-D) (GPL), in [jmringle/NanoVNA-D](https://github.com/jmringle/NanoVNA-D/tree/matchet-1.2.46), branch `matchet-1.2.46`, folder `matchet/`. Install it from the app's **Firmware** tab, which keeps a backup of what was there.
 
 - **Home:** Bands, Check all bands, Test balun, Cable check, **SWR chart**, **Smith chart** and **Settings**, and the battery level (as NanoVNA-D reads it).
-- **Bands:** pick a band for Tune (the best SWR, big, and which way to trim), its SWR chart or its Smith chart (with how much to trim for a dipole, vertical or end-fed), or **Calibrate**: open, short and load, and optionally a thru (a short cable between the ports, for port 2 tests), saved to the slot for that range (HF, VHF, UHF, LoRa/33cm, or the band alone). It checks each part against the others, says what a wrong one reads like, and shows what the slot holds before replacing it. Each sweep then uses the saved calibration that covers it.
+- **Bands:** pick a band for Tune (the best SWR, big, and which way to trim), its SWR chart or its Smith chart (with how much to trim for a dipole, vertical or end-fed: the chart's third button is the antenna type, press it to change), or **Calibrate**: open, short and load, and optionally a thru (a short cable between the ports, for port 2 tests), saved to the slot for that range (HF, VHF, UHF, LoRa/33cm, or the band alone). It checks each part against the others, says what a wrong one reads like, and shows what the slot holds before replacing it. Each sweep then uses the saved calibration that covers it.
 - **Check all bands:** sweeps every HF (or VHF/UHF) band in turn and lists each band's best SWR and which way it's off.
 - **Test balun** and **Cable check:** the app's balun tests (transformer, choke, through loss direct or back to back) and cable test, on the NanoVNA. The choke and loss tests use PORT 2 and need a calibration with step 4 (THRU); without one they still run, with a red warning.
 - **SWR chart and Smith chart from Home:** any range from 600 Hz to 2.7 GHz (Start, Stop and Step), like the NanoVNA's own charts, with a cursor showing the frequency, SWR and R + jX.
@@ -125,7 +125,7 @@ There's no download yet: that repository's GitHub Actions build and check it on 
 
 ## Reading a NanoVNA: the short version
 
-On CH0, the NanoVNA measures **S11**: how much of its test signal comes back, and with what timing (phase). Everything on its screen is S11 redrawn:
+On PORT 1, the NanoVNA measures **S11**: how much of its test signal comes back, and with what timing (phase). Everything on its screen is S11 redrawn:
 
 | On the screen | What it means | A good antenna |
 |---|---|---|

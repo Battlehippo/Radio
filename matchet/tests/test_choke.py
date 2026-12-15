@@ -1,4 +1,4 @@
-"""The choke test (a current balun's choking): the choke in series between CH0 and CH1.
+"""The choke test (a current balun's choking): the choke in series between PORT 1 and PORT 2.
 
 A series impedance Z between two 50-ohm ports lets S21 = 2 x 50 / (2 x 50 + Z) through (the
 circuit itself; K6JCA's series-through method). Readings here are made up from Zs that way, and
@@ -62,8 +62,8 @@ def test_analyze_choke_takes_each_band_middle():
 
 
 def test_nothing_arriving_anywhere_is_an_error_not_plenty():
-    # An unconnected CH1 reads like a perfect choke: say so instead.
-    with pytest.raises(ValueError, match="between CH0 and CH1"):
+    # An unconnected PORT 2 reads like a perfect choke: say so instead.
+    with pytest.raises(ValueError, match="between PORT 1 and PORT 2"):
         analyze_choke(sweep(lambda hz: math.inf))
 
 

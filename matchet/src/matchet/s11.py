@@ -1,6 +1,6 @@
 """From S11 to what you read on the NanoVNA's screen.
 
-S11 is the one thing the NanoVNA measures on its CH0 port: the reflection coefficient, the
+S11 is the one thing the NanoVNA measures on PORT 1: the reflection coefficient, the
 fraction of the signal (as a complex number, size and phase) that comes back from whatever is
 connected. Everything else it shows (SWR, impedance, return loss, the Smith chart) is S11
 redrawn. The Smith chart is literally a plot of S11: the center is 0 (perfect match), the edge

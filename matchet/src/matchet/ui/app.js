@@ -265,7 +265,7 @@ function show(answer) {
   showScreen(answer.ok && answer.screen ? answer.screen : null);  // an error leaves nothing half drawn
   if (answer.ok && answer.band) chooseBand(answer.band);  // the band actually swept
   if (answer.ok && answer.can_save === true) $("save-sweep").disabled = !(haveSweep = true);
-  showLines($("report"), answer.ok ? answer.report : "");  // Python says whether the band is calibrated
+  showLines($("report"), answer.ok ? answer.report : "", true);  // Python says whether the band is calibrated
   showLines($("detail-text"), answer.ok ? answer.detail || "" : "");  // only a band sweep has detail
   $("detail").hidden = !(answer.ok && answer.detail);
   lastQuiz = answer.ok && Array.isArray(answer.quiz) ? answer.quiz : [];
@@ -321,12 +321,14 @@ function showScreen(screen) {
 }
 
 // The report is plain text. Lines starting with two spaces explain (report.py's convention) and are
-// shown dimmer, so the answers stand out. Each line goes in as text, never markup.
-function showLines(element, text) {
+// shown dimmer, so the answers stand out; with `headline`, the first line (the answer) is shown large
+// (docs/plans/ui-review.md). Each line goes in as text, never markup.
+function showLines(element, text, headline = false) {
   const lines = text ? text.split("\n") : [];
-  element.replaceChildren(...lines.map((line) => {
+  element.replaceChildren(...lines.map((line, i) => {
     const span = document.createElement("span");
     if (line.startsWith("  ")) span.className = "explain";
+    else if (headline && i === 0 && line) span.className = "headline";
     span.textContent = line + "\n";
     return span;
   }));
@@ -586,16 +588,16 @@ $("balun-controls").addEventListener("submit", async (event) => {
 // --- calibrating: open, short, load (then isolation and thru for Both ports), over one band (or HF wide)
 const WIDE = "wide";  // app.py's WIDE: the transformer test's range, 1.8 to 54 MHz
 const CAL_STEPS = {
-  open: "screw the open standard onto CH0. An open reflects all of the signal straight " +
+  open: "screw the open standard onto PORT 1. An open reflects all of the signal straight " +
         "back, in step: it shows the NanoVNA what nothing connected looks like at its connector.",
   short: "swap it for the short standard. A short also reflects all of the signal, but " +
          "turned upside down (inverted): the opposite side of the Smith chart.",
   load: "swap it for the load standard (50 ohms). A load takes in all of the signal and " +
         "reflects none: a perfect match, SWR 1.0, the middle of the Smith chart.",
-  // nanovna.com's calibration page (read 2026-11-17): with one load, it stays on CH0 and CH1 is left open.
-  isoln: "leave the load on CH0, and put a second load on CH1 if you have one; with only one load, leave " +
-         "CH1 open. Isolation measures the little that leaks from CH0 to CH1 inside the NanoVNA itself.",
-  thru: "connect CH0 to CH1: the two cables joined by the through connector (the barrel with a socket at " +
+  // nanovna.com's calibration page (read 2026-11-17): with one load, it stays on PORT 1 and PORT 2 is left open.
+  isoln: "leave the load on PORT 1, and put a second load on PORT 2 if you have one; with only one load, leave " +
+         "PORT 2 open. Isolation measures the little that leaks from PORT 1 to PORT 2 inside the NanoVNA itself.",
+  thru: "connect PORT 1 to PORT 2: the two cables joined by the through connector (the barrel with a socket at " +
         "each end), the same cables you'll measure through. A thru is everything getting through: 0 dB loss.",
 };
 const calOrder = () => $("cal-both").checked ? ["open", "short", "load", "isoln", "thru"] : ["open", "short", "load"];

@@ -52,7 +52,7 @@ All three tests sweep 1.8 to 54 MHz (outside the ham bands), so they need **No a
 
 ### Transformer (unun or voltage balun)
 
-Put a resistor of 50 × the ratio across the output with short leads: 2450 ohms for a 49:1 (2.4 k plus 47 ohms in series is close), 50 ohms for a 1:1. Use carbon or metal film, not wirewound. Connect the input to CH0. Ratios: 1:1, 4:1, 9:1, 49:1.
+Put a resistor of 50 × the ratio across the output with short leads: 2450 ohms for a 49:1 (2.4 k plus 47 ohms in series is close), 50 ohms for a 1:1. Use carbon or metal film, not wirewound. Connect the input to PORT 1. Ratios: 1:1, 4:1, 9:1, 49:1.
 
 **How.** An ideal n:1 transformer with resistor R on its output looks like R / n at its input, so with R = 50 × n the NanoVNA should see 50 ohms, SWR 1. What it actually reads is the transformer's own match. The resistor stands in for the antenna at its best, so a real antenna can only do worse.
 
@@ -62,7 +62,7 @@ Put a resistor of 50 × the ratio across the output with short leads: 2450 ohms 
 
 ### Choke (current balun)
 
-A current balun works by blocking current on the outside of the coax. With the balun off the antenna: join its two input terminals (an SO-239's center pin and shell) and wire them to CH0's center pin; join its two output terminals and wire them to CH1's center pin; connect the outer shells of CH0 and CH1 with a short wire. Keep every wire short.
+A current balun works by blocking current on the outside of the coax. With the balun off the antenna: join its two input terminals (an SO-239's center pin and shell) and wire them to PORT 1's center pin; join its two output terminals and wire them to PORT 2's center pin; connect the outer shells of PORT 1 and PORT 2 with a short wire. Keep every wire short.
 
 **How.** An impedance Z in series between two 50-ohm ports passes S21 = 100 / (100 + Z), so Z = 100 × (1 − S21) / S21 (the series-through method, [K6JCA](https://k6jca.blogspot.com/2020/07/the-y21-method-of-measuring-common-mode.html)). The report gives R (the resistive part, which does the choking) and |Z| per band, rated by rules of thumb (read 2026-11-17):
 
@@ -73,12 +73,12 @@ A current balun works by blocking current on the outside of the coax. With the b
 | **good** | R of 1,000 ohms or more | G3TXQ, quoted by [K6JCA](https://k6jca.blogspot.com/2018/06/transmit-common-mode-chokes-11-current.html) |
 | **plenty** | R of 5,000 ohms or more | K9YC, quoted by K6JCA |
 
-Readings the setup can't resolve are given in words: under 1 dB (about 12 ohms) is mostly calibration error, and over 40 dB (about 10,000 ohms) is near the noise floor. Nothing arriving at CH1 at all is an error, not a perfect choke: an unconnected CH1 looks the same. Wire capacitance makes the high bands read lower than the choke really is.
+Readings the setup can't resolve are given in words: under 1 dB (about 12 ohms) is mostly calibration error, and over 40 dB (about 10,000 ohms) is near the noise floor. Nothing arriving at PORT 2 at all is an error, not a perfect choke: an unconnected PORT 2 looks the same. Wire capacitance makes the high bands read lower than the choke really is.
 
 ### Through loss
 
-- **Direct** (`--loss direct`): for a 1:1 balun, a cable or a filter, anything meant for 50 ohms at both ends. Input to CH0, output to CH1.
-- **Back to back** (`--loss back-to-back`): for two identical transformers, such as two 49:1s. Join their high-impedance sides terminal to terminal with short wires, then connect one coax side to CH0 and the other to CH1. Each transformer's share is half the total, if they really are identical. A single 49:1 alone reflects most of the signal, so test it with a resistor or as a pair.
+- **Direct** (`--loss direct`): for a 1:1 balun, a cable or a filter, anything meant for 50 ohms at both ends. Input to PORT 1, output to PORT 2.
+- **Back to back** (`--loss back-to-back`): for two identical transformers, such as two 49:1s. Join their high-impedance sides terminal to terminal with short wires, then connect one coax side to PORT 1 and the other to PORT 2. Each transformer's share is half the total, if they really are identical. A single 49:1 alone reflects most of the signal, so test it with a resistor or as a pair.
 
 **How.** Loss in dB is −20 log₁₀ |S21|. The report gives the most and least loss, then each band in dB and as the share of power that doesn't arrive (3 dB is half; 1 dB about a fifth). Up to 0.1 dB of apparent *gain* is treated as noise and shown as about 0. That threshold is a judgement call, not yet checked on hardware. More gain than that means: recheck the thru calibration.
 
@@ -90,7 +90,7 @@ Calibrating shows the NanoVNA what its own connector, plus any adapter or jumper
 - **short** reflects everything inverted,
 - **load** (50 ohms) reflects nothing.
 
-**Both ports** adds **isolation** (load on CH0; a second load on CH1 if you have one, otherwise leave CH1 open) and **thru** (CH0 joined to CH1 by the cables and connector you'll measure with).
+**Both ports** adds **isolation** (load on PORT 1; a second load on PORT 2 if you have one, otherwise leave PORT 2 open) and **thru** (PORT 1 joined to PORT 2 by the cables and connector you'll measure with).
 
 The app's calibration lives in the NanoVNA's memory only. Matchet never sends `save`, so switching the NanoVNA off and on brings back its saved calibration. A calibration covers only the range it was made over, so a sweep of another band starts with a note saying it isn't calibrated there. Partway through a calibration the old one has already been reset, so the other tabs stay locked until it finishes. To abandon one, set the band back to **Choose a band** and switch the NanoVNA off and on.
 
