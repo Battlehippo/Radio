@@ -100,3 +100,32 @@ def test_the_file_starts_with_the_app_license_and_lists_each_notice(tmp_path):
     text = out.read_text()
     assert text.startswith("Matchet is under the MIT License")
     assert text.index("pyserial 3.5") < text.index("pyusb 1.3.1")  # sorted, easy to find
+
+
+@pytest.mark.parametrize("name", ["icon-theme.cache", "mime.cache", "giomodule.cache"])
+def test_indexes_the_system_generates_need_no_notice(tmp_path, name):
+    cache = tmp_path / name
+    cache.write_bytes(b"")
+    assert collect(cache) == {}
+
+
+def test_other_cache_files_still_need_one(tmp_path):
+    cache = tmp_path / "loaders.cache.so"
+    cache.write_bytes(b"")
+    with pytest.raises(LookupError, match="loaders.cache.so"):
+        collect(cache)
+
+
+def test_dpkg_is_asked_with_the_usr_merged_path_too(tmp_path, monkeypatch):
+    # Ubuntu 24.04: /lib is a link to /usr/lib, and dpkg may know a file by either path.
+    asked = []
+
+    def fake_run(command, **kwargs):
+        asked.append(command[-1])
+        return type("Done", (), {"returncode": 1, "stdout": ""})()
+
+    monkeypatch.setattr(notices.subprocess, "run", fake_run)
+    monkeypatch.setattr(notices.os.path, "realpath", lambda p: "/usr/lib/x86_64-linux-gnu/libz.so.1.3")
+    assert notices._dpkg_copyright("/lib/x86_64-linux-gnu/libz.so.1") is None
+    assert asked == ["/lib/x86_64-linux-gnu/libz.so.1", "/usr/lib/x86_64-linux-gnu/libz.so.1.3",
+                     "/lib/x86_64-linux-gnu/libz.so.1.3"]
