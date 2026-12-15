@@ -77,6 +77,13 @@ The page has no server, accounts or stored data; what matters is that only what 
 - Accepted: lookalike sites serving their own firmware; trusting GitHub and the browser.
 - The owner's: GitHub account 2FA (passkey or security key); rulesets for `main` and the tags (offered).
 
+## Status
+
+Not published (owner, 2026-12-15): keep the code, expose nothing. GitHub Pages is off for the Radio repo and
+the `matchet pages` workflow is disabled, so publishing a release deploys nothing. To publish one day:
+turn Pages on (Source: GitHub Actions), `gh workflow enable matchet-pages.yml`, and publish a release (the
+deploy still waits for the owner's approval).
+
 ## Open
 
 - Enabling GitHub Pages on the Radio repo (Settings › Pages › Source: GitHub Actions) is the user's call.

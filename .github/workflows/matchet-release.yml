@@ -164,7 +164,7 @@ jobs:
 
           ## Firmware for the 2.8" NanoVNA-H (at your own risk)
 
-          `matchet-firmware-H.bin` is Matchet's firmware, unofficial and with no warranty (GPL-3.0), built from Battlehippo/NanoVNA-D commit FIRMWARE_COMMIT. Install it with the app's Firmware tab, which backs up the NanoVNA first, or from the web flasher on Matchet's page once this release is published. Only for the 2.8" NanoVNA-H, never the 4" H4.
+          `matchet-firmware-H.bin` is Matchet's firmware, unofficial and with no warranty (GPL-3.0), built from Battlehippo/NanoVNA-D commit FIRMWARE_COMMIT. Install it with the app's Firmware tab, which backs up the NanoVNA first. Only for the 2.8" NanoVNA-H, never the 4" H4.
 
           The app is the `matchet-` files above. The Source code links are GitHub's automatic snapshot of the whole Radio repository; you don't need them to use Matchet.
           EOF
