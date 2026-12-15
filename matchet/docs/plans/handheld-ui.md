@@ -310,6 +310,12 @@ for the F303); the 2.8" H's backlight has no control.
 5. **Failure behavior:** with the touch panel dead, Settings and both actions still work with the jog;
    a function the firmware doesn't give (NULL) hides its button.
 6. Simulator paths: Home with seven buttons, Settings, the DFU question with each button lit.
+7. **Found on the unit (user 2026-12-15): a tap on Touch calibration ruined it.** Matchet acts on a touch
+   as it lands, so the finger was still down when the first cross showed, and its lift was taken as that
+   cross's touch; the saved result sent every later tap elsewhere. Now the calibration waits for that
+   finger to lift (NanoVNA-D's menus wait too), and a result that can't be right isn't kept: each reading
+   in 0..4095 and the second cross at least 1000 counts past the first both ways (NanoVNA-D's 2.8" default
+   is 530, 795, 3460, 3350). Not kept, it says "Touch calibration not kept" and the old one stays.
 
 ## The SD card: left out unless asked for (user 2026-12-15)
 
@@ -318,6 +324,8 @@ flash whether it runs or not, so Matchet's build leaves NanoVNA-D's SD card supp
 and firmware dumps to the card, config.ini at power-on, the sd_* USB commands) out; `MATCHET_SD=1` puts it
 back. Measured 2026-12-15: 86,692 bytes without it (11,612 free), 94,672 with it (3,632 free, the same
 bytes as before the switch). The stock build (no MATCHET_UI) is unchanged. CI builds both Matchet ways.
+Since calibration (2026-12-15) the SD build doesn't fit (1,064 bytes over); CI says so as a warning, as
+the linker makes no file (its first version failed instead).
 This answers the Open question under "Making room".
 
 ## 2:1 bandwidth on the SWR graph (user 2026-12-15)
