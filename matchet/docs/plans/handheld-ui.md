@@ -391,6 +391,42 @@ echo from distance d (an inverse Fourier transform, band-pass mode).
 5. **No flashing:** only changed columns and lines redraw; an update ends up as a full redraw (tested).
 6. Simulator paths: echoes for open, short, a fault partway, a load with a fault, no reading.
 
+## Choke and through loss: acceptance criteria (user 2026-12-15: folded into the transformer test; no THRU warns, never refuses)
+
+The app's tests (balun.py analyze_choke, analyze_loss; report.py choke_report, loss_report): S21 from PORT 1
+to PORT 2 over the transformer test's 1.8-54 MHz sweep, read at the point nearest each band's middle.
+NanoVNA-D already sweeps both ports every time (main.c get_sweep_mask), so `measured[1]` holds S21: no new
+sweep, and no second 101-point array (the 10 band points and the "nothing arrives" check are read straight
+from it).
+
+1. **One Home button, "Test balun"** (was "Test transformer"). Its setup gets a first option, **What**:
+   Transformer, Choke, Loss direct, Loss back to back. Tilting on What changes it, as Ratio does; Ratio and
+   Resistor show only for Transformer. Start sweeps; nothing sweeps before (T5), as now.
+2. **The wiring, in words, on the setup** for the choke and loss tests (the app's hints, shortened):
+   choke: input terminals joined to PORT 1's center, output terminals joined to PORT 2's center, the two
+   ports' shells joined, short wires; loss direct: input to PORT 1, output to PORT 2; back to back: two
+   identical transformers joined high side to high side, one to each port. Plus "Antenna off".
+3. **The THRU line:** when the calibration in use has no THRU (CALSTAT_THRU), isn't switched on, or doesn't
+   cover 1.8-54 MHz, the setup says so in red ("No THRU calibration: numbers could be far off. Calibrate HF
+   with step 4 (THRU).") and the result's summary line is replaced by "No THRU cal: may be far off" (one
+   column of 10 bands leaves no room for a second line). The test still runs (user's call).
+4. **Choke result, live:** 10 bands (160 m to 6 m, no 60 m, as the transformer's), each with R in ohms and
+   its rating, colored: weak (|Z| under 500) red, fair yellow, good (R 1,000 up) and plenty (R 5,000 up)
+   green. Under 1 dB through loss: "under 12", "none" in red (beneath); over 40 dB: "over 10k", "beyond" in
+   green. Z = 100 x (1 - S21) / S21. A summary line: "Good or better: n of 10" (good, plenty, beyond).
+5. **Loss result, live:** each band's loss in dB to 2 places (halved, "each", back to back); "~0" from 0 down
+   to 0.1 dB of gain; "gain?" in red past that (recheck the THRU); "over 40" (20 each back to back) when
+   almost nothing arrives. A summary line: "Most x.xx dB on <band>" over the bands that read cleanly.
+6. **Nothing arrives:** every point over 40 dB down (or unread) reads "Nothing at PORT 2? Check wiring", not
+   a perfect choke or a huge loss (the app's error). Past the app: it refuses the whole sweep when |S21| is
+   over 1.05; live, only that band reads "gain?".
+7. **Expected values from the app:** the same synthetic S21 sweeps through balun.py and the C code give the
+   same ratings and statuses, R within 1 ohm or 0.1%, loss within 0.01 dB (single precision).
+8. **Unchanged:** the transformer test's screens and numbers (its existing tests still pass); leaving the
+   result pauses the sweep; no flashing (an update ends up as a full redraw, tested).
+9. Simulator paths: setup with each What (and THRU line on and off), choke result with every rating, loss
+   direct and back to back with ~0, gain?, over 40, and nothing arrives.
+
 ## Next on the handheld (user 2026-12-14, in this order after the transformer test)
 
 Cable check (length or velocity factor from a coax list, far end, loss); distance to fault (each distance
