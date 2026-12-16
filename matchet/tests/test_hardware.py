@@ -1,8 +1,8 @@
 """The real NanoVNA, plugged in (what the fake link can't show: USB, timing, the real firmware).
 
-All but one only ask for the version, board and sweep settings. test_a_40m_scan_puts_the_settings_back
-sweeps 40 m once (inside the band, the NanoVNA's tiny signal) and checks your settings come back.
-They run only when you ask:
+All but one only read: the version, board, sweep settings, the last sweep's data and the calibration
+status. test_a_40m_scan_puts_the_settings_back sweeps 40 m once (inside the band, the NanoVNA's tiny
+signal) and checks your settings come back. They run only when you ask:
 
     MATCHET_HARDWARE=1 .venv/bin/pytest tests/test_hardware.py
 """
@@ -53,6 +53,19 @@ def test_a_40m_scan_puts_the_settings_back(nano):
     assert [r.hz for r in readings] == list(range(7_000_000, 7_300_001, 30_000))
     assert nano.ask("sweep") == before
     assert nano.ask("frequencies")[0] == first_frequency  # the frequency list really came back too
+
+
+def test_the_last_sweeps_data_matches_its_frequencies(nano):
+    # data 0 (S11) has one "real imaginary" line per frequency, every number a plain decimal
+    data, frequencies = nano.ask("data", 0), nano.ask("frequencies")
+    assert len(data) == len(frequencies) > 1
+    assert all(len(line.split()) == 2 and all(abs(float(v)) < 10 for v in line.split()) for line in data)
+
+
+def test_cal_alone_only_reports_the_status(nano):
+    # what scan.py reads to warn about an uncalibrated sweep; `cal` with no step changes nothing
+    [status] = nano.ask("cal")
+    assert status.strip() and status == nano.ask("cal")[0]
 
 
 def test_a_second_open_is_refused_while_the_first_holds_the_port(nano):

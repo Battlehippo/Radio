@@ -12,7 +12,7 @@ import serial
 # could have keyed it (T3). Tests that check how the port is opened put their own stand-in over this.
 @pytest.fixture(autouse=True)
 def no_real_serial_ports(request, monkeypatch):
-    if request.module.__name__ == "test_hardware":
+    if request.module.__name__ in ("test_hardware", "test_hardware_screens"):
         return
 
     def refuse(self):
