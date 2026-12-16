@@ -47,13 +47,43 @@ measured value with the date.
 
 | Reference | Expect | Checks |
 |---|---|---|
-| 50 ohm load | SWR under 1.1, R near 50, X near 0 | calibration, cal wizard "reads like" limits |
+| 50 ohm load | SWR under 1.02 (was 1.1) | calibration applies; **done 2026-12-16**, below |
 | Open, short | each read as itself; swapped standards caught | cal wizard wrong-part detection |
 | Kit thru (PORT 1 to PORT 2) | loss near 0 dB | THRU step, through loss direct |
 | Coax of known length | length within 2% **(my call)** with the right VF | cable check, distance to fault |
 | Two identical transformers back to back | the app's and the handheld's loss agree within 0.1 dB | Loss back to back |
 | Resistor on a transformer | rated as the app rates it | Test transformer |
 | EFHW on 40 m | the flat SWR seen before | antenna sweep, 2:1 bandwidth |
+
+#### Results
+
+**50 ohm load, 2026-12-16.** The unit's own one-port calibration (status `load Es Er cal'ed`; 1.5-30 MHz,
+101 points), the same load as the calibration's, on PORT 1. Swept as found, then reseated finger-tight three
+times. Worst SWR: 1.0004, 1.0002, 1.00040 (1.500 MHz), 1.00026 (2.070 MHz); return loss 73.9 dB or better;
+R 49.98-50.01 ohms, X within 0.01. Limit set to SWR 1.02 (return loss 40 dB, about 50 times the worst;
+user agreed): `MATCHET_LOAD=1` in test_hardware.py. This proves the calibration applies, not that it's
+accurate: it was taught this load is 50 ohms. Accuracy comes from references the calibration never saw
+(coax of known length, resistor). The calibration wizard's "reads like" limits still need wrong standards
+on purpose (open as load, and so on).
+
+**Calibration wizard, wrong parts on purpose, 2026-12-16** (40m only, cancelled at step 3: nothing saved;
+slot 1 came back). Raw (uncalibrated) readings on this unit: load |0.0038|, open 0.652 at -1.5 deg.
+
+| Step | Part on PORT 1 | Wizard | Right? |
+|---|---|---|---|
+| 1 OPEN | LOAD | accepted | no: step 1 checks nothing (cal_check.c: "nothing to compare with") |
+| 2 SHORT | OPEN | accepted | no: compared with step 1's "open", really the load |
+| 3 LOAD | SHORT, loose (read as an open) | "reads like a SHORT" | caught, wrong name, same cause |
+
+A loose SHORT (center pin not seated) reads as an open with about 3.3 pF (11.6 k ohms at 1.5 MHz, 221 - j1642
+at 30 MHz with slot 1); screwed on fully, 0.05 ohms. Fixes proposed, not built: step 1 refuses a raw reading
+under 0.2 ("reads like a LOAD"; 50x the load, 1/3 the open, one unit only: unverified on others); step 2
+refuses one under half the open's (a load at step 2 is accepted today by reading the code; not tried on the
+unit); the wrong-part message adds "screw it on fully".
+
+**Freeze, 2026-12-16:** after cancelling the wizard, the third USB scan (1.5-30 MHz, 101 points, OPEN on
+PORT 1) never finished: the screen froze on the 40m detail screen and USB stopped answering; a power cycle
+brought it back with slot 1. Not yet reproduced; to diagnose.
 
 ### 1c. Release checklist for 0.1.0 (not a pre-release)
 
@@ -116,6 +146,18 @@ First step: check what of this the app already does (not checked yet).
   resonance; says so.
 - **Handheld room first:** measure the firmware's symbols (handheld-ui.md "Making room", step 1) before any
   new handheld feature.
+
+## Making room (user, 2026-12-16, pulled ahead of phase 3)
+
+Done, test-first where behavior changed (fork, uncommitted at writing): Tune removed (the band's Chart shows
+all it did, plus the graph); one Chart button on Home and on a band (its switch gives Smith; reverses the
+2026-12-15 choice of separate buttons); one set of text helpers (ui/text.c, four copies before; all 958
+simulator screens byte-identical after). USB commands left out of the Matchet build: NanoVNA-D's screen
+setup (trace, marker, edelay, s21offset, measure, refresh, transform, smooth, color, threshold), touchcal and
+touchtest, time, dump, usart, usart_cfg, scan_bin, config. Kept: everything the app, NanoVNA-Saver 0.7.3
+(read from its source: info, help, version, sweep, resume, scan, frequencies, data, cal, bandwidth,
+capture), the hardware check and the flasher send; power, freq, offset, tcxo, vbat_offset; and save,
+recall, saveconfig, clearconfig (user: keep). Kept the big font (digits only). Savings: from CI.
 
 ## Housekeeping
 

@@ -14,7 +14,7 @@ import pytest
 from serial.tools import list_ports
 
 from matchet.device import DeviceError, NanoVNA, find_port
-from matchet.scan import scan
+from matchet.scan import calibration_status, scan
 
 pytestmark = pytest.mark.skipif(os.environ.get("MATCHET_HARDWARE") != "1",
                                 reason="set MATCHET_HARDWARE=1 with the NanoVNA plugged in")
@@ -66,6 +66,22 @@ def test_cal_alone_only_reports_the_status(nano):
     # what scan.py reads to warn about an uncalibrated sweep; `cal` with no step changes nothing
     [status] = nano.ask("cal")
     assert status.strip() and status == nano.ask("cal")[0]
+
+
+LOAD_SWR_LIMIT = 1.02  # return loss 40 dB; bench 2026-12-16: worst of 4 seatings 1.0004 (next-phase.md 1b)
+
+
+@pytest.mark.skipif(os.environ.get("MATCHET_LOAD") != "1", reason="set MATCHET_LOAD=1 with a 50 ohm load on PORT 1")
+def test_a_50_ohm_load_reads_matched_across_the_calibration(nano):
+    # The load the calibration was made with reads as 50 ohms: proves the calibration applies, not that it's
+    # accurate (it was taught that this load is 50 ohms). Swept over the range the unit is set to, which is the
+    # calibration's own when it was made there.
+    assert {"cal'ed", "load", "Es", "Er"} <= calibration_status(nano), "no one-port calibration in use"
+    [settings] = nano.ask("sweep")
+    start, stop, points = map(int, settings.split())
+    readings = scan(nano, start, stop, points)
+    worst = max(readings, key=lambda r: r.swr)
+    assert worst.swr < LOAD_SWR_LIMIT, f"SWR {worst.swr:.3f} at {worst.hz / 1e6:.3f} MHz with the load on PORT 1"
 
 
 def test_a_second_open_is_refused_while_the_first_holds_the_port(nano):
