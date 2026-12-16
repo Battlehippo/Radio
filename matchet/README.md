@@ -65,6 +65,8 @@ Plug in the NanoVNA. The header says **NanoVNA connected** when Matchet has foun
 
 Under each Antenna or Cable result, **Check yourself** asks a few questions about *your* reading, such as which way to trim or how much power comes back. You can turn it off with the checkbox under the controls.
 
+**Keyboard and screen readers:** every control is reached with Tab, and the arrow keys move between the tabs (Antenna, Cable…). On a Mac, Tab stops only at text fields unless System Settings › Keyboard › **Keyboard navigation** is on; Option-Tab reaches everything either way. Each chart has a text description a screen reader reads out, such as "40m: SWR from 7.000 to 7.300 MHz, lowest 1.3 at 7.150 MHz", and the report under it says everything the charts show.
+
 **Not found?** If the header says no NanoVNA was found, it lists your USB serial ports under **Is your NanoVNA one of these?** To see which port is the NanoVNA, unplug it and plug it back in. Choose only the NanoVNA: commands sent to a radio's cable could change the radio's settings. Also check that the USB cable carries data; a charge-only cable leaves the NanoVNA invisible.
 
 ## Using the command line
@@ -110,7 +112,7 @@ The answer comes first. Indented lines explain the line above them.
 
 Matchet also comes as firmware for the **2.8" NanoVNA-H**, so the NanoVNA explains itself with no computer. It's built on [NanoVNA-D](https://github.com/DiSlord/NanoVNA-D) (GPL), in [Battlehippo/NanoVNA-D](https://github.com/Battlehippo/NanoVNA-D/tree/matchet-1.2.46), branch `matchet-1.2.46`, folder `matchet/`. Install it from the app's **Firmware** tab, which keeps a backup of what was there.
 
-- **Home:** Bands, Check all bands, Test balun, Cable check, **Chart** and **Settings**, and the battery level (as NanoVNA-D reads it).
+- **Home:** Bands, Check all bands, Test balun, Cable check, **Chart** and **Settings**, and the battery as a rough percent (100%, 75%, 50%, 25% or 0%, from its voltage on NanoVNA-D's 3.2-4.1 V scale; red under 3.3 V). A lithium cell's voltage can't say its charge more closely than that.
 - **Bands:** pick a band for its **Chart** (the best SWR, big, which way and about how much to trim for a dipole, vertical or end-fed, and the SWR graph; its second button switches to the Smith chart, its third is the antenna type), or **Calibrate**: open, short and load, and optionally a thru (a short cable between the ports, for port 2 tests), saved to the slot for that range (HF, VHF, UHF, LoRa/33cm, or the band alone). It checks each part against the others (a LOAD taken as the OPEN in step 1 is caught at step 2, which sends you back to step 1), says what a wrong one reads like and to screw it on fully, and shows what the slot holds before replacing it. Each sweep then uses the saved calibration that covers it.
 - **Check all bands:** sweeps every HF (or VHF/UHF) band in turn and lists each band's best SWR and which way it's off.
 - **Test balun** and **Cable check:** the app's balun tests (transformer, choke, through loss direct or back to back) and cable test, on the NanoVNA. The choke and loss tests use PORT 2 and need a calibration with step 4 (THRU); without one they still run, with a red warning.

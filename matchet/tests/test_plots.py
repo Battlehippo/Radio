@@ -281,3 +281,38 @@ def test_the_echo_plot_marks_each_listed_echo_and_labels_its_axis():
     svg = fault_svg(r)
     assert svg.startswith("<svg") and svg.count('class="echo"') == len(r.echoes) == 2
     assert "Echoes along the cable (m)" in svg and ">0<" in svg and ">50<" in svg and ">-60<" in svg
+
+
+# --- a text alternative (next-phase.md 2d item 2, 2026-12-16) ---------------------------------------
+# A screen reader reads an <svg role="img"> by its <title>: the chart's answer in words, in the window too.
+
+def title(svg):
+    root = parse(svg)
+    assert root.get("role") == "img", "announced as one picture, not every line and label in it"
+    [t] = [e for e in root if e.tag == SVG + "title"]
+    return t.text
+
+
+@pytest.mark.parametrize("standalone", [True, False])
+def test_the_swr_chart_says_its_range_and_best_match_in_words(standalone):
+    assert title(swr_svg(antenna(7_150_000, 60_000), "40m", standalone=standalone)) == \
+        "40m: SWR from 7.000 to 7.300 MHz, lowest 1.0 at 7.150 MHz"
+
+
+@pytest.mark.parametrize("standalone", [True, False])
+def test_the_smith_chart_says_its_range_and_best_match_in_words(standalone):
+    assert title(smith_svg(antenna(7_150_000, 60_000), standalone=standalone)) == \
+        "Smith chart, 7.000 to 7.300 MHz: best match SWR 1.0 at 7.150 MHz"
+
+
+def test_a_cables_smith_chart_names_no_best_match():
+    assert title(smith_svg(antenna(7_150_000, 60_000), cable=True)) == "Smith chart of the cable, 7.000 to 7.300 MHz"
+
+
+def test_the_echo_chart_says_how_far_and_how_many_in_words():
+    from test_fault import cable as echo_cable
+
+    from matchet.fault import reflections
+    from matchet.plots import fault_svg
+    r = reflections(echo_cable([(6.0, 0.2), (14.35, 0.7)]), 0.66, 50.0, end_m=14.35)
+    assert title(fault_svg(r)) == "Echoes along the cable, 0 to 50 m: 2 echoes, listed in the report"
