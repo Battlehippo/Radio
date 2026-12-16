@@ -569,6 +569,18 @@ def test_several_bands_keep_their_columns_lined_up(ready: Page):
     assert ready.locator("#report").evaluate(MONO) is True
 
 
+# --- the Smith chart's key: a caption that wraps (user 2026-12-16, charts side by side) --------------
+
+def test_the_smith_charts_key_shows_under_it_as_text(app: Page):
+    app.evaluate('window.__answer = {...window.__answer, smith_key: ["Center: a perfect match.", "<b>Inside</b>"]};')
+    band_button(app, "40m").click()
+    caption = app.locator("#smith figcaption")
+    expect(caption).to_have_text("Center: a perfect match.<b>Inside</b>")  # text, never markup
+    app.evaluate("window.__answer = {...window.__answer, smith_svg: '', smith_key: ['Center']};")
+    band_button(app, "40m").click()
+    expect(app.locator("#smith")).to_be_hidden()  # no chart, no key on its own
+
+
 # --- is a NanoVNA plugged in? ------------------------------------------------------------------
 
 def test_the_connection_line_follows_the_nanovna(app: Page):

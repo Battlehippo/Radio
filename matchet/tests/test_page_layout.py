@@ -11,10 +11,12 @@ import re
 
 import pytest
 from playwright.sync_api import Page, expect
+from test_analysis import antenna
 from test_app_api import good_40m
 from test_page import FAKE_API, PAGE
 
 from matchet.app import Api
+from matchet.plots import swr_svg
 
 DEFAULT = {"width": 1085, "height": 860}  # inside the app's 1100 x 900 window (app.py)
 NARROW = {"width": 480, "height": 600}    # its minimum size
@@ -141,10 +143,10 @@ def test_no_hint_in_a_field_is_cut_off(page: Page, tab):
 def test_stacked_charts_line_up_on_one_center(page: Page):
     # Review 2026-12-16: the Smith chart, kept small, sat to the left under the full-width SWR chart
     real = Api(connect=lambda port: good_40m()).sweep("40m", "", 101)
-    opened(page, DEFAULT, "window.__answer = " + json.dumps(real) + ";")
+    opened(page, NARROW, "window.__answer = " + json.dumps(real) + ";")
     page.get_by_role("button", name="40m", exact=True).first.click()
     swr, smith = (page.locator(sel).bounding_box() for sel in ("#swr", "#smith"))
-    assert smith["y"] >= swr["y"] + swr["height"], "stacked at the default window"
+    assert smith["y"] >= swr["y"] + swr["height"], "stacked in a narrow window"
     assert abs((swr["x"] + swr["width"] / 2) - (smith["x"] + smith["width"] / 2)) <= 2
 
 
@@ -155,17 +157,41 @@ def test_the_band_groups_have_no_groove_border(page: Page):
     assert group.evaluate("e => getComputedStyle(e).borderTopStyle") == "none"
 
 
-def test_at_the_default_window_the_answer_comes_first_and_the_charts_stay_readable(page: Page):
+LABELS = """sel => { const svg = document.querySelector(sel + ' svg'), box = svg.getBoundingClientRect();
+  const texts = [...svg.querySelectorAll('text')].map(t => t.getBoundingClientRect());
+  const size = parseFloat(getComputedStyle(svg.querySelector('text')).fontSize) * box.width / svg.viewBox.baseVal.width;
+  const inside = texts.every(r => r.left >= box.left - 1 && r.right <= box.right + 1 && r.top >= box.top - 1 && r.bottom <= box.bottom + 1);
+  let overlaps = 0;
+  texts.forEach((a, i) => texts.slice(i + 1).forEach(b => {
+    if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) overlaps++; }));
+  return {size, inside, overlaps}; }"""
+
+
+@pytest.mark.parametrize("size", [DEFAULT, {"width": 1400, "height": 900}])
+def test_the_charts_sit_side_by_side_at_the_top_readable_with_the_answer_on_screen(page: Page, size):
+    # User 2026-12-16: the charts were toward the bottom; wanted at the top (was: the answer first).
+    # Side by side, so the answer still shows without scrolling; their lettering sized to read.
     real = Api(connect=lambda port: good_40m()).sweep("40m", "", 101)  # real plots, from a fake NanoVNA
-    opened(page, DEFAULT, "window.__answer = " + json.dumps(real) + ";")
+    opened(page, size, "window.__answer = " + json.dumps(real) + ";")
     page.get_by_role("button", name="40m", exact=True).first.click()
     expect(page.locator("#swr svg")).to_be_visible()
-    report, swr = page.locator("#report").bounding_box(), page.locator("#swr").bounding_box()
-    assert report["y"] < swr["y"], "the answer above the charts"
-    # The plot's text drawn on screen: its font size times how much the SVG is scaled down.
-    shown = page.evaluate("""() => {
-        const svg = document.querySelector('#swr svg');
-        const text = svg.querySelector('text');
-        const scale = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
-        return parseFloat(getComputedStyle(text).fontSize) * scale; }""")
-    assert shown >= 11, f"chart labels {shown:.1f} px on screen"
+    swr, smith, report = (page.locator(sel).bounding_box() for sel in ("#swr", "#smith", "#report"))
+    assert abs(swr["y"] - smith["y"]) <= 1 and smith["x"] >= swr["x"] + swr["width"], "side by side"
+    assert swr["y"] - page.locator("#result-column").bounding_box()["y"] < 140, "at the top of the result column"
+    assert max(swr["y"] + swr["height"], smith["y"] + smith["height"]) <= report["y"], "above the answer"
+    headline = page.locator("#report .headline").bounding_box()
+    assert headline["y"] + headline["height"] <= size["height"], "the answer shows without scrolling"
+    for chart in ("#swr", "#smith"):
+        labels = page.evaluate(LABELS, chart)
+        assert labels["size"] >= 11, f"{chart} labels {labels['size']:.1f} px on screen"
+        assert labels["inside"] and labels["overlaps"] == 0, f"{chart} labels fit: {labels}"
+
+
+def test_through_the_coax_the_swr_charts_key_still_fits(page: Page):
+    real = Api(connect=lambda port: good_40m()).sweep("40m", "", 101)
+    readings = antenna(7_153_000, 60_000)
+    real["swr_svg"] = swr_svg(readings, "40m", standalone=False, antenna_end=readings)  # the key is drawn
+    opened(page, DEFAULT, "window.__answer = " + json.dumps(real) + ";")
+    page.get_by_role("button", name="40m", exact=True).first.click()
+    labels = page.evaluate(LABELS, "#swr")
+    assert labels["inside"] and labels["overlaps"] == 0, labels

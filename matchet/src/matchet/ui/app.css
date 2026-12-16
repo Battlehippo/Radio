@@ -76,22 +76,28 @@ button:disabled { background: var(--off); color: var(--muted); border-color: var
 /* The answer first, then the charts (docs/plans/ui-review.md): side by side when the result column is wide,
    one above the other when it's narrow (the default window's two columns), so their labels stay readable. */
 main { display: flex; flex-direction: column; container-type: inline-size; }
-main > #report { order: -1; margin-top: 0; }
+/* User 2026-12-16: the charts first, at the top; then the calibration warning, then the answer. */
+main > .plots { order: -3; margin-top: 0; }
+main > #report { order: -1; }
 #start { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 0.8rem 1rem; margin: 0.5rem 0 0; }
 #start p { margin: 0; max-width: 38em; line-height: 1.5; }
 .why-off { color: var(--muted); font-size: 0.9rem; margin-left: 0.5rem; }
-/* The calibration warning: above even the answer, since it says whether to trust it. */
+/* The calibration warning: above the answer, since it says whether to trust it. */
 #cal-warning { order: -2; background: var(--panel); border: 1px solid var(--rule); border-left: 4px solid var(--tuner);
-  border-radius: 6px; padding: 0.7rem 1rem; margin: 0 0 1rem; }
+  border-radius: 6px; padding: 0.7rem 1rem; margin: 1rem 0 0; }
 #cal-warning-text { margin: 0; font: 600 0.95rem/1.45 -apple-system, "Segoe UI", system-ui, sans-serif; white-space: pre-wrap; }
 #cal-warning-text .explain { font-weight: 400; color: var(--muted); }
 #cal-warning p { margin: 0.6rem 0 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.plots { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 1rem; margin-top: 0.75rem; }
-@container (max-width: 760px) { .plots { grid-template-columns: minmax(0, 1fr); } }
+/* Side by side at the top (user 2026-12-16), so the answer still shows below them; one above the other
+   only when the column is too narrow. app.js sizes their lettering to read (fitChartText). */
+.plots { display: grid; grid-template-columns: minmax(0, 1fr) minmax(14rem, 0.6fr); gap: 1rem; margin-top: 0.75rem; align-items: start; }
+@container (max-width: 520px) { .plots { grid-template-columns: minmax(0, 1fr); } }
 figure { margin: 0; background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 0.5rem; }
 figure:empty { display: none; }
 figure svg { display: block; width: 100%; height: auto; }
 /* Alone (a cable has no SWR plot) it would fill the wide column and blow its labels up. */
+#smith figcaption { font-size: 0.85rem; line-height: 1.4; color: var(--muted); margin: 0.2rem 0.3rem 0.1rem; }
+#smith figcaption span { display: block; }
 #smith { max-width: 26rem; width: 100%; justify-self: center; }  /* stacked, it centers under the SWR chart */
 #report, #detail { background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 0.9rem 1rem; margin: 1rem 0 0; }
 #report, #detail-text { font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -116,7 +122,7 @@ figure svg { display: block; width: 100%; height: auto; }
 #quiz .wrong { color: var(--best); }
 
 /* The plots (matchet's SVG with standalone=False: no colors of its own). */
-svg text { font: 12px -apple-system, "Segoe UI", system-ui, sans-serif; fill: var(--ink); }
+svg text { font: 12px -apple-system, "Segoe UI", system-ui, sans-serif; font-size: var(--chart-text, 12px); fill: var(--ink); }
 svg .plot-area { fill: var(--panel); stroke: var(--rule); }
 svg .grid { stroke: var(--grid); }
 svg .two-to-one, svg .swr-2 { stroke: var(--good); stroke-dasharray: 5 4; fill: none; }

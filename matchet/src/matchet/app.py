@@ -25,7 +25,7 @@ from matchet.bands import BANDS, band_range
 from matchet.device import USB_ID, DeviceError, NanoVNA, device_name, find_port, nanovna_ports, original_firmware_hint
 from matchet.measure import (band_for_target, file_band, measure_band, measure_bands, measure_cable, measure_choke, measure_loss,
                               measure_transformer, shown)
-from matchet.plots import fault_svg, smith_svg, swr_svg
+from matchet.plots import fault_svg, smith_key, smith_svg, swr_svg
 from matchet.presets import PRESETS
 from matchet.quiz import antenna_questions, cable_questions
 from matchet.restricted import restricted_notice
@@ -264,7 +264,7 @@ class Api:
         return {"band": band, "report": report, "detail": detail,
                 "swr_svg": swr_svg(measured.readings, band, standalone=False, target_hz=measured.target_hz,
                                    antenna_end=antenna),
-                "smith_svg": smith_svg(measured.readings, standalone=False),
+                "smith_svg": smith_svg(measured.readings, standalone=False), "smith_key": smith_key(),
                 "quiz": _quiz(antenna_questions(measured.summary)),
                 "notice": restricted_notice(*span), "can_save": True,  # Save sweep now has something
                 "calibration": warning and {"band": band, "text": warning}}
@@ -540,6 +540,7 @@ class Api:
                 coax = {"usable": False, "why": str(error)}
             echoes = "" if measured.faults is None else fault_svg(measured.faults, standalone=False)
             return {"report": measured.report, "smith_svg": smith_svg(measured.readings, standalone=False, cable=True),
+                    "smith_key": smith_key(cable=True),
                     "swr_svg": echoes,  # the page's plot slot: a cable has no SWR plot
                     "quiz": _quiz(cable_questions(measured.result)), "coax": coax}
         return self._one_at_a_time(measure)
