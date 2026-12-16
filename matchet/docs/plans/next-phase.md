@@ -51,8 +51,8 @@ measured value with the date.
 | Open, short | each read as itself; swapped standards caught | cal wizard wrong-part detection |
 | Kit thru (PORT 1 to PORT 2) | loss within 0.1 dB (user) | THRU step, through loss direct; **done 2026-12-16**, below |
 | Coax of known length | length within 2% **(my call)** with the right VF | cable check, distance to fault; **done 2026-12-16** (RG-316), below |
-| Two identical transformers back to back | the app's and the handheld's loss agree within 0.1 dB | Loss back to back |
-| Resistor on a transformer | rated as the app rates it | Test transformer |
+| Two identical transformers back to back | the app's and the handheld's loss agree within 0.1 dB | Loss back to back; **waiting for parts** (a second identical balun, wire to join the outputs), 2026-12-16 |
+| Resistor on a transformer | rated as the app rates it | Test transformer; **waiting for parts** (a 47-51 ohm resistor, short leads, across the output), 2026-12-16 |
 | EFHW on 40 m | the flat SWR seen before | antenna sweep, 2:1 bandwidth |
 
 #### Results
