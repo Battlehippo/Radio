@@ -143,13 +143,16 @@ keeps only NanoVNA-D's 32 palette colors, and 23 of Matchet's 25 aren't among th
 2. DFU from Matchet's Settings > Firmware update; then the DFU steps in flasher.py updated to say whether
    it's safe. **Passed 2026-12-16 (user):** asks first, white screen, Backup only read it, back to Home;
    and every DFU trip of the rerun above. flasher.py's DFU_STEPS already give it for Matchet's firmware.
-3. Windows hand test of the new beta (find, sweep, Firmware tab).
+3. Windows hand test of the new beta (find, sweep, Firmware tab). **Waived 2026-12-16 (user):** Windows can
+   ship without a hand test; CI builds it, opens its window and runs its self-test.
 4. NanoVNA-Saver against Matchet's firmware: connects and sweeps, or the README says it doesn't.
    **Passed 2026-12-16 (user, macOS):** NanoVNA-Saver 0.7.3 (source of its v0.7.3 tag; no Mac build)
    connected and swept 1.7-56 MHz with the 50 ohm load: Smith dot in the center. It names the unit
    "NanoVNA" ("Board: NanoVNA" in info, as stock NanoVNA-D on this unit). Its Screenshot wasn't pressed:
    it sends the raw `capture` that locks up the NanoVNA (upstream, see upstream-capture-hang.md).
 5. Phase 1a passes on the unit; phase 1b's table is filled in.
+   **2026-12-16 (user):** 0.1.0 ships without the EFHW row (antenna not at hand) and the balun rows (parts
+   not arrived); they're measurements, not features, and are added in a later release.
 
 ## Phase 2: UX by task, not by pixel
 
