@@ -69,18 +69,19 @@ def test_cal_alone_only_reports_the_status(nano):
     assert status.strip() and status == nano.ask("cal")[0]
 
 
+# The bench's calibration: the handheld's HF slot (1.7-56 MHz, 101 points; open, short, load, thru, 2026-12-16).
+# Swept as a fixed range, not the unit's current one: another screen (the cable check) leaves that wider than
+# any calibration, and past it nothing is corrected (SWR 1.036 at 136.7 MHz, 2026-12-16).
+BENCH_RANGE = (1_700_000, 56_000_000, 101)
 LOAD_SWR_LIMIT = 1.02  # return loss 40 dB; bench 2026-12-16: worst of 4 seatings 1.0004 (next-phase.md 1b)
 
 
 @pytest.mark.skipif(os.environ.get("MATCHET_LOAD") != "1", reason="set MATCHET_LOAD=1 with a 50 ohm load on PORT 1")
 def test_a_50_ohm_load_reads_matched_across_the_calibration(nano):
     # The load the calibration was made with reads as 50 ohms: proves the calibration applies, not that it's
-    # accurate (it was taught that this load is 50 ohms). Swept over the range the unit is set to, which is the
-    # calibration's own when it was made there.
+    # accurate (it was taught that this load is 50 ohms).
     assert {"cal'ed", "load", "Es", "Er"} <= calibration_status(nano), "no one-port calibration in use"
-    [settings] = nano.ask("sweep")
-    start, stop, points = map(int, settings.split())
-    readings = scan(nano, start, stop, points)
+    readings = scan(nano, *BENCH_RANGE)
     worst = max(readings, key=lambda r: r.swr)
     assert worst.swr < LOAD_SWR_LIMIT, f"SWR {worst.swr:.3f} at {worst.hz / 1e6:.3f} MHz with the load on PORT 1"
 
@@ -91,11 +92,9 @@ THRU_LOSS_LIMIT_DB = 0.1  # user 2026-12-16; bench 2026-12-16: worst of 3 sweeps
 @pytest.mark.skipif(os.environ.get("MATCHET_THRU") != "1", reason="set MATCHET_THRU=1 with the thru cable PORT 1 to PORT 2")
 def test_the_thru_reads_no_loss_across_the_calibration(nano):
     # Like the load: the thru the calibration was made with reads as no loss, which proves the THRU step
-    # applies, not that it's accurate. Swept over the range the unit is set to.
+    # applies, not that it's accurate.
     assert thru_calibrated(calibration_status(nano)), "no thru calibration (step 4) in use"
-    [settings] = nano.ask("sweep")
-    start, stop, points = map(int, settings.split())
-    worst = max(scan_s21(nano, start, stop, points), key=lambda t: abs(20 * math.log10(abs(t.s21))))
+    worst = max(scan_s21(nano, *BENCH_RANGE), key=lambda t: abs(20 * math.log10(abs(t.s21))))
     loss = 20 * math.log10(abs(worst.s21))
     assert abs(loss) < THRU_LOSS_LIMIT_DB, f"{loss:+.3f} dB at {worst.hz / 1e6:.3f} MHz through the thru cable"
 
