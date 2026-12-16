@@ -294,14 +294,16 @@ class LossMeasurement:
 
 
 def measure_loss(no_antenna: bool, connection: str, connect, port: str | None = None,
-                 names: dict[str, str] = COMMAND_NAMES, calibrated: bool = False) -> LossMeasurement:
+                 names: dict[str, str] = COMMAND_NAMES, calibrated: bool = False, power=None) -> LossMeasurement:
     """Through loss on each band: one item between PORT 1 and PORT 2 ("direct"), or two identical
-    transformers back to back ("back-to-back"). Gated and calibrated as for measure_choke."""
+    transformers back to back ("back-to-back"). Gated and calibrated as for measure_choke. `power`: the
+    radio's watts as typed ("" or None: 100), checked before anything connects."""
     if connection not in balun.CONNECTIONS:
         raise ValueError(f"The connection must be direct or back-to-back, got {shown(connection)}")
+    watts = _watts(power, names.get("power", "Radio power"))
     throughs, thru = _two_port_sweep(no_antenna, connect, port, names, "The through-loss test", "it")
     result = balun.analyze_loss(throughs, connection)
-    return LossMeasurement(throughs, result, loss_report(result, calibrated=calibrated, thru=thru))
+    return LossMeasurement(throughs, result, loss_report(result, calibrated=calibrated, thru=thru, watts=watts))
 
 
 def _two_port_sweep(no_antenna, connect, port, names, test: str, item: str) -> tuple[list, bool]:
@@ -316,6 +318,25 @@ def _two_port_sweep(no_antenna, connect, port, names, test: str, item: str) -> t
         return scan_s21(nano, balun.START_HZ, balun.STOP_HZ, balun.POINTS), thru
     finally:
         nano.close()
+
+
+# 1500 W PEP is the US amateur limit (47 CFR 97.313(b)): more is a typo. Typed text only, as the page sends it.
+MAX_WATTS = 1500
+
+
+def _watts(text, name: str) -> float:
+    """The radio's power in watts, as typed: "" or None means a typical 100 W."""
+    if text is None or (isinstance(text, str) and not text.strip()):
+        return 100.0
+    if not isinstance(text, str):
+        raise ValueError(f"{name} must be typed as text, got {shown(text)}")
+    try:
+        watts = float(text.strip())
+    except ValueError:
+        watts = math.nan
+    if not (0 < watts <= MAX_WATTS) or "_" in text:  # nan and inf fail the range; float() takes 1_000
+        raise ValueError(f"{name} must be watts from above 0 to {MAX_WATTS}, like 100 or 5, got {shown(text)}")
+    return watts
 
 
 def _resistor(text: str | None, ratio: str, name: str) -> float:

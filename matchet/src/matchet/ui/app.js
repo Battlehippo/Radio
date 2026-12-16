@@ -579,7 +579,7 @@ $("balun-test").addEventListener("change", () => {
 
 $("balun-controls").addEventListener("submit", async (event) => {
   event.preventDefault();
-  const fields = ["balun-test", "balun-no-antenna", "ratio", "resistor", "loss-connection", "check-balun"];
+  const fields = ["balun-test", "balun-no-antenna", "ratio", "resistor", "loss-connection", "radio-power", "check-balun"];
   for (const id of fields) $(id).disabled = true;
   running(true);
   const noAntenna = $("balun-no-antenna").checked;
@@ -588,7 +588,7 @@ $("balun-controls").addEventListener("submit", async (event) => {
   const calls = {
     "Transformer": () => api.transformer(noAntenna, $("ratio").value, $("resistor").value),
     "Choke": () => api.choke(noAntenna),
-    "Through loss": () => api.loss(noAntenna, $("loss-connection").value),
+    "Through loss": () => api.loss(noAntenna, $("loss-connection").value, $("radio-power").value),
   };
   await ask(calls[balunTest()]);
   $("balun-no-antenna").checked = false;  // the antenna wire might be back on by the next test

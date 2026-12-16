@@ -122,9 +122,25 @@ def test_a_typical_balun_loses_a_little():
 def test_a_pair_says_each_transformers_share():
     # 0.5 dB through the pair is 0.25 dB each (the answer line's figure): 100 x (1 - 10^-0.025) = 5.6 W
     text = loss_report(rising("back-to-back"), calibrated=True, thru=True)
-    assert "about 6 W is lost in each transformer on 6m: it heats the transformer" in text
+    assert "about 5.6 W is lost in each transformer on 6m: it heats the transformer" in text
 
 
 def test_no_measurable_loss_says_no_watts():
     assert "100 W" not in loss_report(analyze_loss(sweep(lambda hz: 0.0), "direct"), calibrated=True, thru=True)
 
+
+# --- the radio's power, typed on the Balun tab (user, 2026-12-16); 100 W when left empty --------------
+
+def test_the_watts_follow_the_radios_power():
+    # 3 dB at 20 W: 20 x (1 - 10^-0.3) = 9.98 W, shown whole from 10 W
+    text = loss_report(analyze_loss(sweep(lambda hz: 3.0), "direct"), calibrated=True, thru=True, watts=20)
+    assert "At 20 W from the radio, about 10 W is lost on 160m" in text
+
+
+def test_under_10_w_lost_shows_a_decimal():
+    # 0.5 dB at 5 W: 5 x (1 - 10^-0.05) = 0.54 W, not "about 1 W"
+    assert "At 5 W from the radio, about 0.5 W is lost on 6m" in loss_report(rising(), calibrated=True, thru=True, watts=5)
+
+
+def test_a_fraction_of_a_watt_reads_as_typed():
+    assert "At 0.5 W from the radio" in loss_report(rising(), calibrated=True, thru=True, watts=0.5)

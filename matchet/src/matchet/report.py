@@ -623,8 +623,9 @@ def _two_port_note(calibrated: bool, thru: bool) -> list[str]:
     return []
 
 
-def loss_report(r: LossResult, calibrated: bool = False, thru: bool = True) -> str:
-    """The through-loss test in plain words; `calibrated` and `thru` as for choke_report."""
+def loss_report(r: LossResult, calibrated: bool = False, thru: bool = True, watts: float = 100) -> str:
+    """The through-loss test in plain words; `calibrated` and `thru` as for choke_report. `watts`: the
+    radio's power, for what the worst band's loss means (typed on the Balun tab; 100 W, typical, if not)."""
     pair = r.connection == "back-to-back"
     clean = [b for b in r.bands if b.status == "loss"]
     if clean:
@@ -635,10 +636,11 @@ def loss_report(r: LossResult, calibrated: bool = False, thru: bool = True) -> s
         answer = "no band read cleanly; see below."
     lines = [f"Through loss, {'each of two transformers back to back' if pair else 'direct'}: {answer}"]
     if clean and most.loss_db > 0:
-        # No source gives a limit in dB, so the worst band in watts at a typical 100 W instead (2b item 3,
-        # 2026-12-16; typical gear, not one person's radio). Heat in the core: Palomar's power ratings page.
-        lost_w = 100 * (1 - 10 ** (-most.loss_db / 10))
-        lines.append(f"  At 100 W from the radio, about {lost_w:.0f} W is lost{' in each transformer' if pair else ''} on "
+        # No source gives a limit in dB, so the worst band in watts at the radio's power instead (2b item 3,
+        # 2026-12-16). Heat in the core: Palomar's power ratings page. Under 10 W lost, a decimal (QRP).
+        lost_w = watts * (1 - 10 ** (-most.loss_db / 10))
+        lost = f"{lost_w:.0f}" if lost_w >= 9.95 else f"{lost_w:.1f}"
+        lines.append(f"  At {watts:g} W from the radio, about {lost} W is lost{' in each transformer' if pair else ''} on "
                      f"{most.band}: it heats the {'transformer' if pair else 'item'}, or comes back to the radio.")
     lines += ["", "Band by band (the sweep point nearest each band's middle):"]
     for b in r.bands:
