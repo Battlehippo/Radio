@@ -28,6 +28,7 @@ The tests use no hardware. Replies recorded byte for byte from a real NanoVNA-H 
 
 ```
 MATCHET_HARDWARE=1 .venv/bin/pytest tests/test_hardware.py   # NanoVNA plugged in: reads, plus one 40 m scan
+MATCHET_HARDWARE=1 MATCHET_LOAD=1 .venv/bin/pytest tests/test_hardware.py   # plus: 50 ohm load on PORT 1 reads SWR under 1.02
 make -C ~/git/NanoVNA-D/matchet sim OUT=/tmp/matchet-sim   # the simulator's screens, same fork commit as the unit
 MATCHET_HARDWARE=1 MATCHET_SIM_SCREENS=/tmp/matchet-sim/screens .venv/bin/pytest tests/test_hardware_screens.py
                                       # Matchet's firmware, unit on Home: walks Settings and Bands, compares pixels
