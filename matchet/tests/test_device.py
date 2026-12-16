@@ -257,6 +257,7 @@ def test_a_port_in_use_says_another_program_has_it(monkeypatch, error):
     message = str(raised.value)
     assert "Another program is using the NanoVNA" in message
     assert "Plug it back in" not in message
+    assert "NanoVNA-Saver" in message  # 2a (2026-12-16): it works with Matchet's firmware, so it's the likely one
 
 
 def test_other_open_failures_keep_their_reason(monkeypatch):

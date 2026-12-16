@@ -172,6 +172,20 @@ test, then a fix.
 Criterion: every case ends in a message that says what happened and what to do, the app stays usable,
 and the NanoVNA's sweep settings are put back.
 
+**2026-12-16, the cases that need no hands (with the fake NanoVNA):**
+- Unplugged mid-sweep, cable, bands, install, capture: already tested. Added: calibration (says it's
+  unfinished, asks for the same step again) and the three balun checks. Found and fixed: every scan's unplug
+  message said "disconnected" twice ("Couldn't put the NanoVNA's sweep back (The NanoVNA disconnected…)");
+  now once, then "if it stayed on, set it by hand: …".
+- Port held by another program: already tested; the message now names NanoVNA-Saver first (it works with
+  Matchet's firmware, so it's the likely one).
+- .s1p files: already tested (24 refused cases, too big, too many points). Found and fixed: a file's name is
+  shown in the report, and a name may hold a line break (forging a line of its own) or a right-to-left
+  override (showing reversed): both, and other control characters, now show as "?", opening and saving.
+- Live: an error stops it and says why (already tested).
+- **Still needs the unit and you:** a real unplug mid-Live and mid-calibration in the app; two copies of the
+  app at once; Live left an hour; the Live lockup (the nonstop "NanoVNA Shell" stream).
+
 ### 2b. First run: plugged in, now what?
 
 1. With no NanoVNA: one line saying how to connect, not an empty page.
@@ -180,7 +194,11 @@ and the NanoVNA's sweep settings are put back.
 3. After the first sweep: the headline readout says what to do next (it already gives the verdict;
    check it for each tab).
 
-First step: check what of this the app already does (not checked yet).
+**2026-12-16:** 1 and 2 built earlier the same day (Getting started; the calibration warning with
+Calibrate). 3 checked on every tab with good and bad results: the Antenna tab says what to do (trim, or
+none); the cable check gives its length. Gaps, wording to be sourced and agreed with the user: a weak or fair
+choke, a transformer above 2:1 everywhere, and any through loss (numbers only, no verdict) don't say what to
+do next.
 
 ### 2c. The learning layer
 
