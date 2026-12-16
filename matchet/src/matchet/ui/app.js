@@ -8,10 +8,7 @@ const CHECK_EVERY_MS = 2000;  // how often to look for the NanoVNA (reads the po
 const LIVE_PAUSE_MS = 300;    // breathing room between live passes
 let live = false;             // true while live mode runs; Stop sets it false
 let pythonReady = false;      // the bridge's functions have arrived
-let lastQuiz = [];            // the last result's "Check yourself" questions, shown once Live stops
-let quizOn = true;            // the Show Check yourself box; Python remembers it between launches
 let detailOpen = false;       // a band report's More detail; Python remembers it too
-let quizOpen = false;         // Check yourself unfolded; Python remembers it too
 
 let currentBand = "";  // the band Sweep and Live repeat: the pressed band button; "" lets a target pick its band
 
@@ -61,10 +58,7 @@ function ready() {
     showCalibrationStep();
   });
   window.pywebview.api.settings().then((settings) => {
-    quizOn = $("quiz-on").checked = settings.quiz !== false;
     $("detail").open = detailOpen = settings.detail === true;
-    $("quiz-fold").open = quizOpen = settings.quiz_open === true;
-    $("quiz-on").disabled = false;
     $("nanovna-view").checked = settings.nanovna_view === true;
     $("nanovna-view").disabled = false;
     showTraces(settings.traces);
@@ -287,8 +281,6 @@ function show(answer) {
   showStart();
   showLines($("detail-text"), answer.ok ? answer.detail || "" : "");  // only a band sweep has detail
   $("detail").hidden = !(answer.ok && answer.detail);
-  lastQuiz = answer.ok && Array.isArray(answer.quiz) ? answer.quiz : [];
-  showQuiz(live ? [] : lastQuiz);
   // The SVG comes from matchet's own plot code, not from the NanoVNA or anything typed.
   $("swr").innerHTML = answer.ok ? answer.swr_svg || "" : "";  // a cable has no SWR plot
   $("smith").innerHTML = answer.ok ? answer.smith_svg || "" : "";  // a transformer has no Smith chart
@@ -406,67 +398,12 @@ function showLines(element, text, headline = false) {
   }));
 }
 
-// One group of radio buttons per question; choosing says right or not, and why. Text only, never markup.
-function showQuiz(questions) {
-  $("quiz-questions").replaceChildren(...questions.map((question, number) => {
-    const group = document.createElement("fieldset");
-    const legend = document.createElement("legend");
-    legend.textContent = question.ask;
-    const feedback = document.createElement("p");
-    feedback.setAttribute("role", "status");
-    group.append(legend);
-    question.choices.forEach((choice, index) => {
-      const label = document.createElement("label");
-      const radio = document.createElement("input");
-      radio.type = "radio";
-      radio.name = `question-${number}`;
-      radio.addEventListener("change", () => {
-        const right = index === question.answer;
-        feedback.textContent = right ? `Right. ${question.why}`
-          : `Not quite: the answer is ${question.choices[question.answer]}. ${question.why}`;
-        feedback.className = right ? "right" : "wrong";
-      });
-      label.append(radio, ` ${choice}`);
-      group.append(label);
-    });
-    group.append(feedback);
-    return group;
-  }));
-  showOrHideQuiz();
-}
-
-// Hiding keeps the questions and your answers, so ticking the box again brings them back as they were.
-function showOrHideQuiz() {
-  $("quiz").hidden = !quizOn || $("quiz-questions").childElementCount === 0;
-}
-
-$("quiz-on").addEventListener("change", async () => {
-  quizOn = $("quiz-on").checked;
-  showOrHideQuiz();
-  try {
-    const answer = await window.pywebview.api.set_quiz(quizOn);
-    if (!answer.ok) $("error").textContent = answer.error;
-  } catch (error) {
-    $("error").textContent = `Couldn't save the Check yourself setting: ${error}`;
-  }
-});
-
-// "toggle" also fires when the saved setting opens it at start; only a change from what Python has is saved.
 // A coax type fills in its typical velocity factor; typing another value means it's not that type's.
 $("coax").addEventListener("change", () => { if ($("coax").value) $("vf").value = $("coax").value; });
 $("vf").addEventListener("input", () => { if ($("vf").value !== $("coax").value) $("coax").value = ""; });
 $("calibrated-for").addEventListener("change", () => { $("cal-for-note").textContent = ""; });
-$("quiz-fold").addEventListener("toggle", async () => {
-  if ($("quiz-fold").open === quizOpen) return;  // opened from the saved setting: nothing to save
-  quizOpen = $("quiz-fold").open;
-  try {
-    const answer = await window.pywebview.api.set_quiz_open(quizOpen);
-    if (!answer.ok) $("error").textContent = answer.error;
-  } catch (error) {
-    $("error").textContent = `Couldn't save whether Check yourself is open: ${error}`;
-  }
-});
 
+// "toggle" also fires when the saved setting opens it at start; only a change from what Python has is saved.
 $("detail").addEventListener("toggle", async () => {
   if ($("detail").open === detailOpen) return;
   detailOpen = $("detail").open;
@@ -538,7 +475,6 @@ $("live").addEventListener("click", async () => {
     await new Promise((resolve) => setTimeout(resolve, LIVE_PAUSE_MS));
   }
   live = false;
-  showQuiz(lastQuiz);  // the last pass's questions, now that they won't be redrawn
   lock(false);
   running(false);
   button.textContent = "Live (repeat)";
@@ -557,7 +493,6 @@ function selectTab(tab) {
     each.tabIndex = selected ? 0 : -1;  // roving tabindex: Tab reaches only the selected tab
     $(each.getAttribute("aria-controls")).hidden = !selected;
   }
-  $("quiz-option").hidden = tab === $("tab-calibrate") || tab === $("tab-balun") || tab === $("tab-firmware");  // these ask no questions
   $("nanovna-view-option").hidden = tab === $("tab-firmware");  // nothing to draw while installing
   showConnection();  // the Firmware tab words a missing NanoVNA differently
   $("traces").hidden = tab === $("tab-firmware") || !$("nanovna-view").checked;

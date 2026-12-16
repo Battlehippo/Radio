@@ -184,6 +184,9 @@ First step: check what of this the app already does (not checked yet).
 
 ### 2c. The learning layer
 
+**Check yourself removed (user, 2026-12-16):** the questions under each result, their setting and their
+module. Old settings files with "quiz" and "quiz_open" still load; the keys drop at the next save.
+
 1. Each jargon term (SWR, return loss, impedance, R + jX, velocity factor, S11, S21, balun, choke) gets a
    plain definition the first time it shows on a page, in the app and the README.
 2. **Same words on both:** a test compares the handheld's strings (shared with the app where both show

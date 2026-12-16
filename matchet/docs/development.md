@@ -49,7 +49,6 @@ MATCHET_WINDOW=1 .venv/bin/pytest tests/test_window.py       # the real pywebvie
 | `test_cable.py`, `test_cable_cli.py` | Length, velocity factor, open/short, loss, the aliasing-safe sweep plan, and the `--no-antenna` gate |
 | `test_balun.py`, `test_choke.py`, `test_loss.py` and their `_cli` files | The three balun tests' maths, rating boundaries, error cases and gates |
 | `test_plots.py` | SVG positions checked against known answers |
-| `test_quiz.py` | Check yourself questions against hand-worked answers (mutation-checked) |
 | `test_cli.py` | The command end to end with a fake NanoVNA |
 | `test_app_api.py` | Everything the page can call: input checks, one sweep at a time, the gates, calibration order, the port picker, the only-our-page check (T5, T7) |
 | `test_page.py` | The page in Chromium and WebKit with a fake bridge: every tab, Live, locks, errors, text-not-markup, no CSP errors (T8) |
@@ -113,7 +112,7 @@ There's no web server, so no web page in your browser can reach the NanoVNA. The
 | `commands.py` | The allowlist and command framing |
 | `scan.py` | Sweep a range, read it into readings, put the settings back |
 | `s11.py`, `s21.py` | Reflection and transmission maths |
-| `analysis.py`, `report.py`, `plots.py`, `quiz.py` | Antenna analysis, report wording, SVG plots, Check yourself |
+| `analysis.py`, `report.py`, `plots.py` | Antenna analysis, report wording, SVG plots |
 | `cable.py`, `balun.py` | The cable and balun tests |
 | `bands.py` | Amateur band edges (47 CFR 97.301(a), (b)) |
 | `measure.py` | Shared input checks and measurements for the command and the app |
@@ -124,7 +123,7 @@ There's no web server, so no web page in your browser can reach the NanoVNA. The
 | `stock_screen.py` | The NanoVNA view (what the stock screen would draw) |
 | `flasher.py`, `dfuse.py`, `usb_dfu.py` | Installing firmware: the steps, the STM32 DFU protocol, and the USB side (pyusb with libusb) |
 | `firmware_tables.py` | Writes the firmware's C tables from `presets.py` and `restricted.py`, so the NanoVNA and the app agree |
-| `settings.py` | The app's one file, `settings.json` (Check yourself on/off, More detail open or closed, approved USB IDs) |
+| `settings.py` | The app's one file, `settings.json` (More detail open or closed, the NanoVNA view and its traces, approved USB IDs) |
 
 ## NanoVNA compatibility
 

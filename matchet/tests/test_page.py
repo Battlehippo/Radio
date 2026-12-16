@@ -44,7 +44,7 @@ window.__markers = [];
 window.__markerAnswer = null;
 window.__bandsAnswer = {ok: true, report: "2 bands: no tuner needed on 40m and 20m.\\n", detail: "40m\\nWhat the NanoVNA measured\\n",
                         swr_svg: '<svg xmlns="http://www.w3.org/2000/svg" class="test-swr"></svg><svg xmlns="http://www.w3.org/2000/svg" class="test-swr"></svg>',
-                        smith_svg: "", quiz: []};
+                        smith_svg: ""};
 window.__answer = {ok: true, band: "40m", report: "40m: 7.000-7.300 MHz, 101 points\\n\\nBest match: SWR 1.20 at 7.150 MHz (excellent)\\n",
                    detail: "What the NanoVNA measured: 101 frequencies\\n  At each one it sent a tiny test signal\\n",
                    swr_svg: '<svg xmlns="http://www.w3.org/2000/svg" class="test-swr" viewBox="0 0 10 10"><polyline class="swr" points="0,0 10,10"/></svg>',
@@ -64,9 +64,7 @@ window.__chokeAnswer = {ok: true, report: "Choke: good on 160m, 80m, 40m.\\n"};
 window.__lossCalls = [];
 window.__lossAnswer = {ok: true, report: "Through loss, direct: most 0.50 dB on 6m, least 0.10 dB on 160m.\\n"};
 window.__calError = null;
-window.__settings = {quiz: true, detail: false, quiz_open: true};
-window.__quizOpenSaved = [];
-window.__saved = [];
+window.__settings = {detail: false};
 window.__detailSaved = [];
 window.__saveAnswer = {ok: true};
 window.__ports = {ports: [], remembered: []};
@@ -98,11 +96,9 @@ setTimeout(() => {
     firmware_backup: async () => window.__fwBackup,
     firmware_restore: async () => window.__fwRestore,
     firmware_restore_last: async () => { window.__fwRestoreLast++; return window.__fwRestore; },
-    set_quiz: async (on) => { window.__saved.push(on); return window.__saveAnswer; },
     set_nanovna_view: async (on) => { window.__viewSaved.push(on); return window.__saveAnswer; },
     move_marker: async (index) => { window.__markers.push(index); return window.__markerAnswer; },
     set_detail: async (on) => { window.__detailSaved.push(on); return window.__saveAnswer; },
-    set_quiz_open: async (on) => { window.__quizOpenSaved.push(on); return window.__saveAnswer; },
     serial_ports: async () => { window.__portCalls++; if (window.__portsFail) throw new Error("port list failed"); return window.__ports; },
     use_port: async (device) => { window.__used.push(device); return window.__portAnswer; },
     forget_ports: async () => { window.__forgot++; return window.__portAnswer; },
@@ -341,102 +337,6 @@ def test_calibrating_names_the_port_and_says_off_and_on_once(app: Page):
     app.get_by_label("Band to calibrate").select_option("40m")
     expect(app.locator("#calibrate-panel")).to_contain_text("PORT 1")
     expect(app.locator("#cal-hint")).not_to_contain_text("off and on")
-
-
-# --- Phase 4: "Check yourself" under the report ---------------------------------------------------
-# The questions come from Python with the answer; the page only shows them and says right or not.
-
-QUIZ = ('[{ask: "Should the antenna be longer or shorter?", choices: ["Longer", "Shorter", "Leave it as it is"], '
-        'answer: 1, why: "The best match is below your target."}, '
-        '{ask: "Could you use 7.300 MHz without a tuner?", choices: ["Yes", "No"], answer: 1, why: "SWR is 4.92 there."}]')
-
-
-def with_quiz(app: Page, quiz=QUIZ):
-    app.evaluate(f"window.__answer = Object.assign({{}}, window.__answer, {{quiz: {quiz}}})")
-
-
-def test_check_yourself_appears_under_a_sweep(app: Page):
-    with_quiz(app)
-    app.get_by_role("button", name="Sweep").click()
-    quiz = app.get_by_role("region", name="Check yourself")
-    expect(quiz).to_be_visible()
-    expect(quiz.locator("#quiz-questions").get_by_role("group")).to_have_count(2)  # the fold (details) is a group too
-    expect(quiz.get_by_role("group", name="Should the antenna be longer or shorter?")).to_be_visible()
-
-
-def test_the_right_choice_says_right_and_why(app: Page):
-    with_quiz(app)
-    app.get_by_role("button", name="Sweep").click()
-    question = app.get_by_role("group", name="Should the antenna be longer or shorter?")
-    question.get_by_role("radio", name="Shorter").check()
-    expect(question.get_by_role("status")).to_have_text("Right. The best match is below your target.")
-
-
-def test_a_wrong_choice_gives_the_answer_and_why_and_can_be_changed(app: Page):
-    with_quiz(app)
-    app.get_by_role("button", name="Sweep").click()
-    question = app.get_by_role("group", name="Should the antenna be longer or shorter?")
-    question.get_by_role("radio", name="Longer").check()
-    expect(question.get_by_role("status")).to_have_text(
-        "Not quite: the answer is Shorter. The best match is below your target.")
-    question.get_by_role("radio", name="Shorter").check()  # try again
-    expect(question.get_by_role("status")).to_contain_text("Right.")
-
-
-def test_questions_answer_from_the_keyboard(app: Page):
-    with_quiz(app)
-    app.get_by_role("button", name="Sweep").click()
-    question = app.get_by_role("group", name="Could you use 7.300 MHz without a tuner?")
-    question.get_by_role("radio", name="Yes").focus()
-    app.keyboard.press("Space")
-    app.keyboard.press("ArrowDown")  # radio buttons in a group move with the arrow keys
-    expect(question.get_by_role("radio", name="No")).to_be_checked()
-    expect(question.get_by_role("status")).to_contain_text("Right.")
-
-
-def test_quiz_text_is_shown_as_text_not_markup(app: Page):
-    with_quiz(app, '[{ask: "<img src=x onerror=alert(1)>", choices: ["<b>a</b>", "b"], answer: 0, why: "<i>w</i>"}]')
-    app.get_by_role("button", name="Sweep").click()
-    app.get_by_role("radio", name="<b>a</b>").check()
-    expect(app.locator("#quiz")).to_contain_text("<img src=x onerror=alert(1)>")
-    expect(app.locator("#quiz img, #quiz b, #quiz i")).to_have_count(0)
-
-
-def test_no_questions_no_section(app: Page):
-    app.get_by_role("button", name="Sweep").click()  # the fake answer carries no quiz
-    expect(app.locator("#report")).not_to_be_empty()
-    expect(app.locator("#quiz")).to_be_hidden()
-
-
-def test_an_error_clears_the_questions(app: Page):
-    with_quiz(app)
-    app.get_by_role("button", name="Sweep").click()
-    expect(app.locator("#quiz")).to_be_visible()
-    app.evaluate('window.__answer = {ok: false, error: "No NanoVNA found."}')
-    app.get_by_role("button", name="Sweep").click()
-    expect(app.locator("#quiz")).to_be_hidden()
-
-
-def test_live_shows_questions_only_after_stop(app: Page):
-    # Redrawn every pass, they'd reset while you answered.
-    with_quiz(app)
-    app.get_by_role("button", name="Live").click()
-    app.wait_for_function("window.__calls.length >= 2")
-    expect(app.locator("#quiz")).to_be_hidden()
-    app.get_by_role("button", name="Stop").click()
-    expect(app.get_by_role("button", name="Live")).to_be_enabled()
-    expect(app.locator("#quiz")).to_be_visible()
-
-
-def test_a_cable_check_shows_its_questions_too(app: Page):
-    app.evaluate('window.__cableAnswer = Object.assign({}, window.__cableAnswer, {quiz: '
-                 '[{ask: "A 20 W radio feeds this cable at 28 MHz. How much reaches the far end?", '
-                 'choices: ["20.0 W", "15.9 W", "12.6 W"], answer: 1, why: "1.00 dB one way."}]})')
-    cable_tab(app)
-    app.get_by_label("Velocity factor").fill("0.66")
-    app.locator("#cable-panel").get_by_label("No antenna connected").check()
-    app.get_by_role("button", name="Check cable").click()
-    expect(app.get_by_role("group", name="A 20 W radio feeds this cable at 28 MHz. How much reaches the far end?")).to_be_visible()
 
 
 def test_report_text_is_shown_as_text_not_markup(app: Page):
@@ -1019,96 +919,6 @@ def test_the_app_is_called_matchet_with_a_capital_d(app: Page):
     expect(app.get_by_role("heading", level=1)).to_have_text("Matchet")
 
 
-# --- turning Check yourself off and on (2026-11-16) -------------------------------------------------
-# Python remembers the choice; the page asks for it at start and tells Python when it changes.
-
-SHOW_QUIZ = "Show the Check yourself quiz"  # review 2026-12-16: read awkwardly
-
-
-def test_the_box_starts_ticked_when_python_says_on(app: Page):
-    expect(app.get_by_label(SHOW_QUIZ)).to_be_checked()
-    expect(app.get_by_label(SHOW_QUIZ)).to_be_enabled()
-
-
-def test_the_box_starts_unticked_when_python_remembers_off(page: Page):
-    page.add_init_script(FAKE_API + "window.__settings = {quiz: false};")
-    page.goto(PAGE)
-    expect(page.get_by_label(SHOW_QUIZ)).to_be_enabled()
-    expect(page.get_by_label(SHOW_QUIZ)).not_to_be_checked()
-
-
-def test_the_box_waits_for_python(page: Page):
-    page.add_init_script(FAKE_API.replace("}, 50);", "}, 10_000);"))
-    page.goto(PAGE)
-    expect(page.get_by_label(SHOW_QUIZ)).to_be_disabled()
-
-
-def test_off_means_no_questions_after_a_sweep(page: Page):
-    page.add_init_script(FAKE_API + "window.__settings = {quiz: false};")
-    page.goto(PAGE)
-    expect(page.get_by_label(SHOW_QUIZ)).to_be_enabled()
-    with_quiz(page)
-    page.get_by_role("button", name="Sweep").click()
-    expect(page.locator("#report")).not_to_be_empty()
-    expect(page.locator("#quiz")).to_be_hidden()
-
-
-def test_unticking_hides_the_questions_and_tells_python(app: Page):
-    with_quiz(app)
-    app.get_by_role("button", name="Sweep").click()
-    expect(app.locator("#quiz")).to_be_visible()
-    app.get_by_label(SHOW_QUIZ).uncheck()
-    expect(app.locator("#quiz")).to_be_hidden()
-    assert app.evaluate("window.__saved") == [False]
-
-
-def test_ticking_again_brings_back_the_same_questions_with_answers_kept(app: Page):
-    with_quiz(app)
-    app.get_by_role("button", name="Sweep").click()
-    question = app.get_by_role("group", name="Should the antenna be longer or shorter?")
-    question.get_by_role("radio", name="Shorter").check()
-    app.get_by_label(SHOW_QUIZ).uncheck()
-    app.get_by_label(SHOW_QUIZ).check()
-    expect(question.get_by_role("radio", name="Shorter")).to_be_checked()
-    expect(question.get_by_role("status")).to_contain_text("Right.")
-    assert app.evaluate("window.__saved") == [False, True]
-
-
-def test_ticking_with_no_result_shows_nothing(app: Page):
-    app.get_by_label(SHOW_QUIZ).uncheck()
-    app.get_by_label(SHOW_QUIZ).check()
-    expect(app.locator("#quiz")).to_be_hidden()
-
-
-def test_a_failed_save_is_shown_and_the_choice_still_applies(app: Page):
-    app.evaluate('window.__saveAnswer = {ok: false, error: "Couldn\'t save the Check yourself setting (disk full)."}')
-    with_quiz(app)
-    app.get_by_role("button", name="Sweep").click()
-    app.get_by_label(SHOW_QUIZ).uncheck()
-    expect(app.get_by_role("alert")).to_contain_text("Couldn't save")
-    expect(app.locator("#quiz")).to_be_hidden()
-
-
-def test_the_box_is_on_the_cable_tab_too_but_not_calibrate(app: Page):
-    app.get_by_role("tab", name="Cable").click()
-    expect(app.get_by_label(SHOW_QUIZ)).to_be_visible()
-    app.get_by_role("tab", name="Calibrate").click()
-    expect(app.get_by_label(SHOW_QUIZ)).to_be_hidden()
-    app.get_by_role("tab", name="Antenna").click()
-    expect(app.get_by_label(SHOW_QUIZ)).to_be_visible()
-
-
-def test_cable_questions_follow_the_box_too(app: Page):
-    app.evaluate(f"window.__cableAnswer = Object.assign({{}}, window.__cableAnswer, {{quiz: {QUIZ}}})")
-    app.get_by_label(SHOW_QUIZ).uncheck()
-    app.get_by_role("tab", name="Cable").click()
-    app.locator("#cable-panel").get_by_label("No antenna connected").check()
-    app.get_by_label("Velocity factor").fill("0.66")
-    app.get_by_role("button", name="Check cable").click()
-    expect(app.locator("#report")).not_to_be_empty()
-    expect(app.locator("#quiz")).to_be_hidden()
-
-
 # --- "Is your NanoVNA one of these?" (2026-11-16) ---------------------------------------------------
 # For a NanoVNA whose USB chip Matchet won't guess at. Python lists the ports and remembers the choice;
 # the page offers the choice only when no NanoVNA is found, and never picks one itself (T3).
@@ -1290,11 +1100,6 @@ def test_the_balun_hint_says_the_range_and_never_to_connect_a_radio(app: Page):
     expect(hint).to_contain_text("1.8 to 54 MHz")
     expect(hint).to_contain_text("Never connect a radio")
     expect(hint).to_contain_text("2450 ohms")
-
-
-def test_no_check_yourself_box_on_the_balun_tab(app: Page):
-    balun_tab(app)
-    expect(app.get_by_label(SHOW_QUIZ)).to_be_hidden()
 
 
 # --- the Balun tab: the choke test (a current balun between PORT 1 and PORT 2) -----------------------------
@@ -1542,7 +1347,7 @@ def test_opening_more_detail_shows_it_and_tells_python(app: Page):
 
 
 def test_more_detail_opens_by_itself_when_python_remembers_open(page: Page):
-    page.add_init_script(FAKE_API + "window.__settings = {quiz: true, detail: true, quiz_open: true};")
+    page.add_init_script(FAKE_API + "window.__settings = {detail: true};")
     page.goto(PAGE)
     page.get_by_role("button", name="Sweep").click()
     expect(page.locator("#detail-text")).to_contain_text("What the NanoVNA measured")
@@ -1738,50 +1543,6 @@ def test_ticking_more_than_one_band_before_python_is_ready_keeps_live_off(page: 
     expect(page.get_by_role("button", name="Live")).to_be_disabled()
 
 
-# --- Check yourself folded, like More detail (user, 2026-12-06): closed unless left open last time ---
-
-def closed_quiz_page(page: Page) -> Page:
-    page.add_init_script(FAKE_API + "window.__settings = {quiz: true, detail: false, quiz_open: false};")
-    page.goto(PAGE)
-    expect(page.get_by_role("button", name="Sweep")).to_be_enabled()
-    page.evaluate(f"window.__answer = Object.assign({{}}, window.__answer, {{quiz: {QUIZ}}})")
-    return page
-
-
-def test_check_yourself_is_folded_closed_by_default(page: Page):
-    app = closed_quiz_page(page)
-    app.get_by_role("button", name="Sweep").click()
-    expect(app.get_by_role("region", name="Check yourself")).to_be_visible()
-    expect(app.get_by_text("Check yourself", exact=True)).to_be_visible()  # the heading to click
-    expect(app.get_by_role("group", name="Should the antenna be longer or shorter?")).to_be_hidden()
-
-
-def test_opening_check_yourself_shows_the_questions_and_tells_python(page: Page):
-    app = closed_quiz_page(page)
-    app.get_by_role("button", name="Sweep").click()
-    app.get_by_text("Check yourself", exact=True).click()
-    expect(app.get_by_role("group", name="Should the antenna be longer or shorter?")).to_be_visible()
-    app.get_by_text("Check yourself", exact=True).click()
-    expect(app.get_by_role("group", name="Should the antenna be longer or shorter?")).to_be_hidden()
-    app.wait_for_function("window.__quizOpenSaved.length === 2")
-    assert app.evaluate("window.__quizOpenSaved") == [True, False]
-
-
-def test_check_yourself_opens_by_itself_when_python_remembers_open(app: Page):
-    with_quiz(app)
-    app.get_by_role("button", name="Sweep").click()
-    expect(app.get_by_role("group", name="Should the antenna be longer or shorter?")).to_be_visible()
-    assert app.evaluate("window.__quizOpenSaved") == []  # opening it from the setting isn't a change to save
-
-
-def test_a_failed_save_of_check_yourself_open_says_so(page: Page):
-    app = closed_quiz_page(page)
-    app.evaluate('window.__saveAnswer = {ok: false, error: "Couldn\'t save whether Check yourself is open (disk full)"}')
-    app.get_by_role("button", name="Sweep").click()
-    app.get_by_text("Check yourself", exact=True).click()
-    expect(app.get_by_role("alert")).to_contain_text("Couldn't save whether Check yourself is open")
-
-
 # --- distance-to-fault: the cable check's echo plot (2026-12-06) ------------------------------------
 
 def test_a_cable_check_shows_the_echo_plot_and_switching_tabs_clears_it(app: Page):
@@ -1881,3 +1642,12 @@ def test_the_coax_list_is_locked_during_a_check(app: Page):
     expect(app.get_by_label(COAX)).to_be_disabled()
     app.evaluate("window.__release()")
     expect(app.get_by_label(COAX)).to_be_enabled()
+
+
+# --- Check yourself removed (user, 2026-12-16) ------------------------------------------------------
+
+def test_no_check_yourself_anywhere(app: Page):
+    app.get_by_role("button", name="Sweep").click()
+    expect(app.locator("#report")).not_to_be_empty()
+    expect(app.get_by_text("Check yourself")).to_have_count(0)
+    expect(app.locator("#quiz, #quiz-on, #quiz-option")).to_have_count(0)

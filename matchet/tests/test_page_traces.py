@@ -39,7 +39,7 @@ def test_the_trace_choices_show_with_the_view(app: Page):  # noqa: F811
 
 
 def test_saved_traces_are_shown(page: Page):
-    page.add_init_script(FAKE_API + 'window.__settings = {quiz: true, nanovna_view: true, traces: '
+    page.add_init_script(FAKE_API + 'window.__settings = {nanovna_view: true, traces: '
                          '[["S11", "SWR"], ["S11", "OFF"], ["S21", "SMITH"], ["S11", "|Z|"]]};')
     page.goto(PAGE)
     expect(fmt(page, 1)).to_have_value("SWR")

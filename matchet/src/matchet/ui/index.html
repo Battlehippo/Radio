@@ -186,8 +186,6 @@
   </section>
   </div>
   <div id="result-column">
-  <!-- On the Antenna and Cable tabs (Balun and Calibrate ask nothing). Python remembers the choice. -->
-  <p id="quiz-option"><label><input id="quiz-on" type="checkbox" checked disabled> Show the Check yourself quiz</label></p>
   <p id="status" role="status" aria-label="Sweep status" aria-live="polite"></p>
   <p id="error" role="alert"></p>
   <!-- A sweep touching a 47 CFR 15.205(a) restricted band: a reminder, never a refusal (restricted.py). -->
@@ -215,13 +213,6 @@
       <summary>More detail: what was measured, what the numbers mean, impedance</summary>
       <pre id="detail-text"></pre>
     </details>
-    <!-- Questions about this result, from Python with the answer (Phase 4). Shown after a sweep, not
-         during Live, where each pass would redraw them while you answered. -->
-    <section id="quiz" aria-labelledby="quiz-title" hidden>
-      <!-- Folded, like More detail: closed unless you left it open last time (2026-12-06). -->
-      <details id="quiz-fold"><summary id="quiz-title">Check yourself</summary>
-        <div id="quiz-questions"></div></details>
-    </section>
   </main>
   </div>
   <!-- Focus it and use Left / Right to move the marker one point (no new sweep). -->

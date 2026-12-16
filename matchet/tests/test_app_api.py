@@ -3,6 +3,7 @@
 Tested directly with the fake NanoVNA: no window, no hardware. Every answer is a plain dict the
 page can show; nothing is raised into the page."""
 
+import json
 import threading
 from pathlib import PurePosixPath
 
@@ -23,6 +24,7 @@ from matchet.s11 import reading
 SETTINGS = b"sweep\r\n1500000 30000000 101\r\nch> "
 RESTORE = b"sweep 1500000 30000000 101"
 STOCK = [["S11", "LOGMAG"], ["S21", "LOGMAG"], ["S11", "SMITH"], ["S21", "PHASE"]]  # the NanoVNA view's default traces
+DEFAULTS = {"detail": False, "nanovna_view": False, "traces": STOCK}  # what the page is told with no settings file
 
 
 def fake_nano(scan_command, scan_reply):
@@ -242,7 +244,7 @@ def test_the_page_can_only_reach_public_methods():
     public = {name for name in vars(Api(connect=None)) if not name.startswith("_")}
     assert public == set()
     assert {name for name in dir(Api) if not name.startswith("_")} == {"bands", "cable", "calibrate", "choke", "firmware_backup", "firmware_choose", "firmware_info", "firmware_install", "firmware_restore", "firmware_restore_last", "firmware_step", "forget_ports", "loss", "move_marker", "nanovna", "open_sweep", "preset_groups", "save_sweep", "set_traces",
-                                                                         "serial_ports", "set_detail", "set_nanovna_view", "set_quiz", "set_quiz_open", "settings", "stop_bands", "sweep", "sweep_bands",
+                                                                         "serial_ports", "set_detail", "set_nanovna_view", "settings", "stop_bands", "sweep", "sweep_bands",
                                                                          "transformer", "use_port"}
 
 
@@ -742,65 +744,42 @@ def test_a_bad_calibration_name_is_refused_and_never_connects(value):
     assert answer["ok"] is False and "NanoVNA calibrated for must be" in answer["error"] and opened == []
 
 
-# --- Phase 4: "Check yourself" questions travel with the answer -----------------------------------
+# --- Check yourself removed (user, 2026-12-16): no questions travel with any answer ----------------
 
-def test_a_sweep_answer_carries_its_questions():
-    quiz = Api(connect=lambda port: good_40m()).sweep("40m", "", 101)["quiz"]
-    assert 1 <= len(quiz) <= 3
-    for q in quiz:
-        assert set(q) == {"ask", "choices", "answer", "why"}
-        assert isinstance(q["choices"], list) and 0 <= q["answer"] < len(q["choices"])
+def test_no_answer_carries_questions():
+    assert "quiz" not in Api(connect=lambda port: good_40m()).sweep("40m", "", 101)
+    assert "quiz" not in Api(connect=lambda port: fake_cable_nano(planned(12.0, 0.66))).cable(True, "0.66", "", "50 m")
+    assert not hasattr(Api, "set_quiz") and not hasattr(Api, "set_quiz_open")
 
 
-def test_nothing_connected_carries_no_questions():
-    command = b"scan 7000000 7300000 101 3"
-    readings = [reading(7_000_000 + i * 3000, complex(0.9999, -0.0003)) for i in range(101)]  # an open port
-    nano = fake_nano(command, reply_for(command, readings))
-    assert Api(connect=lambda port: nano).sweep("40m", "", 101)["quiz"] == []
-
-
-def test_a_cable_answer_carries_its_questions():
-    answer = Api(connect=lambda port: fake_cable_nano(planned(12.0, 0.66))).cable(True, "0.66", "", "50 m")
-    assert answer["ok"] is True and 1 <= len(answer["quiz"]) <= 2
-
-
-# --- turning "Check yourself" off and on (2026-11-16): remembered in a small settings file -----------
-# The file is input like any other: anyone with the account can edit it, and a crash or a full disk
-# can leave half of it. Anything odd falls back to the default (on), never an error.
-
-def test_check_yourself_starts_on(tmp_path):
-    assert Api(connect=None, settings_path=tmp_path / "settings.json").settings() == {"quiz": True, "detail": False, "quiz_open": False, "nanovna_view": False, "traces": STOCK}
-
-
-def test_turning_it_off_is_remembered_by_the_next_launch(tmp_path):
-    path = tmp_path / "matchet" / "settings.json"  # the folder doesn't exist yet
-    assert Api(connect=None, settings_path=path).set_quiz(False) == {"ok": True}
-    assert Api(connect=None, settings_path=path).settings() == {"quiz": False, "detail": False, "quiz_open": False, "nanovna_view": False, "traces": STOCK}
-    assert Api(connect=None, settings_path=path).set_quiz(True) == {"ok": True}
-    assert Api(connect=None, settings_path=path).settings() == {"quiz": True, "detail": False, "quiz_open": False, "nanovna_view": False, "traces": STOCK}
-
-
-@pytest.mark.parametrize("on", ["false", 0, 1, None, [], {"quiz": False}])
-def test_only_true_or_false_is_accepted(tmp_path, on):
+def test_an_older_settings_file_with_the_quiz_still_loads_and_loses_it_at_the_next_save(tmp_path):
     path = tmp_path / "settings.json"
+    path.write_text('{"quiz": false, "quiz_open": true, "detail": true}')  # saved by Matchet 0.1.0
     api = Api(connect=None, settings_path=path)
-    answer = api.set_quiz(on)
-    assert answer["ok"] is False and "on or off" in answer["error"]
-    assert api.settings() == {"quiz": True, "detail": False, "quiz_open": False, "nanovna_view": False, "traces": STOCK}
-    assert not path.exists()
+    assert api.settings() == {**DEFAULTS, "detail": True}
+    assert api.set_nanovna_view(True) == {"ok": True}
+    assert set(json.loads(path.read_text())) == {"detail", "nanovna_view", "ports", "traces"}
+
+
+# --- settings remembered in a small file (2026-11-16) -------------------------------------------------
+# The file is input like any other: anyone with the account can edit it, and a crash or a full disk
+# can leave half of it. Anything odd falls back to the defaults, never an error.
+
+def test_the_settings_start_at_their_defaults(tmp_path):
+    assert Api(connect=None, settings_path=tmp_path / "settings.json").settings() == DEFAULTS
 
 
 @pytest.mark.parametrize("content", [
-    b"", b"{", b"not json", b"[false]", b'"quiz"', b'{"quiz": "no"}', b'{"quiz": 0}', b'{"quiz": null}',
-    b"\xff\xfe\x00", b'{"quiz": false' + b" " * 5000 + b"}",  # undecodable; too big to be ours
+    b"", b"{", b"not json", b"[true]", b'"detail"', b'{"detail": "yes"}', b'{"detail": 1}', b'{"detail": null}',
+    b"\xff\xfe\x00", b'{"detail": true' + b" " * 5000 + b"}",  # undecodable; too big to be ours
 ], ids=["empty", "half", "text", "list", "string", "word", "zero", "null", "bytes", "huge"])
-def test_a_broken_or_strange_file_means_on(tmp_path, content):
+def test_a_broken_or_strange_file_means_the_defaults(tmp_path, content):
     path = tmp_path / "settings.json"
     path.write_bytes(content)
-    assert Api(connect=None, settings_path=path).settings() == {"quiz": True, "detail": False, "quiz_open": False, "nanovna_view": False, "traces": STOCK}
+    assert Api(connect=None, settings_path=path).settings() == DEFAULTS
 
 
-# --- More detail: open or closed, remembered like the quiz box (display review 2026-11-19) ---------
+# --- More detail: open or closed, remembered (display review 2026-11-19) -----------------------------
 
 def test_a_sweep_answers_the_tune_section_and_the_detail_apart():
     answer = Api(connect=lambda port: good_40m()).sweep("40m", "", 101)
@@ -831,7 +810,7 @@ def test_a_bad_antenna_length_is_explained_in_the_apps_words_and_never_connects(
 def test_more_detail_starts_closed_and_is_remembered(tmp_path):
     path = tmp_path / "settings.json"
     assert Api(connect=None, settings_path=path).set_detail(True) == {"ok": True}
-    assert Api(connect=None, settings_path=path).settings() == {"quiz": True, "detail": True, "quiz_open": False, "nanovna_view": False, "traces": STOCK}
+    assert Api(connect=None, settings_path=path).settings() == {**DEFAULTS, "detail": True}
     assert Api(connect=None, settings_path=path).set_detail(False) == {"ok": True}
     assert Api(connect=None, settings_path=path).settings()["detail"] is False
 
@@ -862,38 +841,30 @@ def test_another_page_cant_open_more_detail(tmp_path):
 
 def test_unknown_keys_are_ignored(tmp_path):
     path = tmp_path / "settings.json"
-    path.write_text('{"quiz": false, "port": "/dev/evil"}')
-    assert Api(connect=None, settings_path=path).settings() == {"quiz": False, "detail": False, "quiz_open": False, "nanovna_view": False, "traces": STOCK}
+    path.write_text('{"detail": true, "port": "/dev/evil"}')
+    assert Api(connect=None, settings_path=path).settings() == {**DEFAULTS, "detail": True}
 
 
-def test_a_settings_folder_that_cant_be_read_means_on(tmp_path):
+def test_a_settings_folder_that_cant_be_read_means_the_defaults(tmp_path):
     path = tmp_path / "settings.json"
     path.mkdir()  # a folder where the file should be
-    assert Api(connect=None, settings_path=path).settings() == {"quiz": True, "detail": False, "quiz_open": False, "nanovna_view": False, "traces": STOCK}
+    assert Api(connect=None, settings_path=path).settings() == DEFAULTS
 
 
 def test_a_failed_save_says_so_and_still_applies_until_quit(tmp_path):
     blocker = tmp_path / "matchet"
     blocker.write_text("a file where the folder should be")
     api = Api(connect=None, settings_path=blocker / "settings.json")
-    answer = api.set_quiz(False)
+    answer = api.set_detail(True)
     assert answer["ok"] is False and "Couldn't save" in answer["error"] and "until you quit" in answer["error"]
-    assert api.settings() == {"quiz": False, "detail": False, "quiz_open": False, "nanovna_view": False, "traces": STOCK}
+    assert api.settings() == {**DEFAULTS, "detail": True}
 
 
 def test_with_no_settings_file_nothing_is_saved_but_it_works():
     # The self-test and these tests use no file, so they never change the real one.
     api = Api(connect=None)
-    assert api.set_quiz(False) == {"ok": True}
-    assert api.settings() == {"quiz": False, "detail": False, "quiz_open": False, "nanovna_view": False, "traces": STOCK}
-
-
-def test_another_page_cant_change_the_setting(tmp_path):
-    path = tmp_path / "settings.json"
-    api = Api(connect=None, settings_path=path)
-    api._current_url = lambda: "http://127.0.0.1:8000/evil.html"
-    assert "Only Matchet's own page" in api.set_quiz(False)["error"]
-    assert not path.exists()
+    assert api.set_detail(True) == {"ok": True}
+    assert api.settings() == {**DEFAULTS, "detail": True}
 
 
 def test_it_can_be_changed_during_a_sweep(tmp_path):
@@ -901,8 +872,8 @@ def test_it_can_be_changed_during_a_sweep(tmp_path):
     answers = []
     api._busy.acquire()  # a sweep is running
     try:
-        # In a thread, so a set_quiz that waits for the sweep fails here instead of hanging the run.
-        worker = threading.Thread(target=lambda: answers.append(api.set_quiz(False)), daemon=True)
+        # In a thread, so a set_detail that waits for the sweep fails here instead of hanging the run.
+        worker = threading.Thread(target=lambda: answers.append(api.set_detail(True)), daemon=True)
         worker.start()
         worker.join(timeout=2)
         assert answers == [{"ok": True}]
@@ -953,7 +924,7 @@ def test_choosing_the_port_is_remembered_across_launches(tmp_path):
     assert again.serial_ports() == {"ports": [{"device": "/dev/cu.usbserial-1410", "id": "10C4:EA60",
                                                "label": "/dev/cu.usbserial-1410: CP2102 USB to UART"}],
                                     "remembered": ["1A86:7523"]}
-    assert again.settings() == {"quiz": True, "detail": False, "quiz_open": False, "nanovna_view": False, "traces": STOCK}  # the page never sees the remembered ports
+    assert again.settings() == DEFAULTS  # the page never sees the remembered ports
 
 
 def test_a_sweep_connects_to_the_remembered_port(monkeypatch):
@@ -1306,7 +1277,7 @@ def test_sweep_bands_answers_the_summary_then_each_bands_tune():
     assert answer["ok"] is True and answer["report"].startswith("2 bands: no tuner needed on 40m and 20m.")
     assert answer["report"].index("40m: best match") < answer["report"].index("20m: best match")
     assert "For the curious" not in answer["report"] and answer["detail"].count("For the curious") == 2
-    assert answer["swr_svg"].count("<svg") == 2 and answer["smith_svg"] == "" and answer["quiz"] == []
+    assert answer["swr_svg"].count("<svg") == 2 and answer["smith_svg"] == "" and "quiz" not in answer
 
 
 def test_sweep_bands_takes_the_antenna_settings():
@@ -1367,41 +1338,6 @@ def test_sweep_bands_and_stop_are_refused_when_the_window_has_left_the_page():
     assert "Only Matchet's own page" in api.stop_bands()["error"]
     assert opened == []
 
-
-
-# --- Check yourself folded, like More detail (user, 2026-12-06) -------------------------------------
-
-def test_check_yourself_starts_closed_and_is_remembered(tmp_path):
-    path = tmp_path / "settings.json"
-    assert Api(connect=None, settings_path=path).settings()["quiz_open"] is False
-    assert Api(connect=None, settings_path=path).set_quiz_open(True) == {"ok": True}
-    assert Api(connect=None, settings_path=path).settings()["quiz_open"] is True
-    assert Api(connect=None, settings_path=path).set_quiz_open(False) == {"ok": True}
-    assert Api(connect=None, settings_path=path).settings()["quiz_open"] is False
-
-
-@pytest.mark.parametrize("on", ["true", 1, None, [], {"quiz_open": True, "nanovna_view": False}])
-def test_check_yourself_open_takes_only_true_or_false(tmp_path, on):
-    path = tmp_path / "settings.json"
-    api = Api(connect=None, settings_path=path)
-    answer = api.set_quiz_open(on)
-    assert answer["ok"] is False and "open or closed" in answer["error"]
-    assert api.settings()["quiz_open"] is False and not path.exists()
-
-
-@pytest.mark.parametrize("content", [b'{"quiz_open": "yes"}', b'{"quiz_open": 1}', b'{"quiz_open": null}', b'[true]'])
-def test_an_odd_quiz_open_in_the_file_means_closed(tmp_path, content):
-    path = tmp_path / "settings.json"
-    path.write_bytes(content)
-    assert Api(connect=None, settings_path=path).settings()["quiz_open"] is False
-
-
-def test_another_page_cant_open_check_yourself(tmp_path):
-    path = tmp_path / "settings.json"
-    api = Api(connect=None, settings_path=path)
-    api._current_url = lambda: "http://127.0.0.1:8000/evil.html"
-    assert "Only Matchet's own page" in api.set_quiz_open(True)["error"]
-    assert not path.exists()
 
 
 def test_cable_check_answers_the_distance_plot():
@@ -1465,3 +1401,4 @@ def test_through_the_coax_the_network_is_worked_at_the_antenna():
     api.cable(True, "0.66", "", "50")
     answer = api.sweep("40m", "", 101, through_coax=True)
     assert "at the antenna's feedpoint" in answer["detail"]
+
