@@ -462,6 +462,113 @@ def test_the_pages_security_policy():
     assert rules["form-action"] == ["'none'"] and rules["base-uri"] == ["'none'"]
 
 
+# --- the calibration warning (review 2026-12-16: mid-report it was missed) -------------------------
+# A Playwright locator is like a Robot Framework locator, but lazy: it's found again on every use, and
+# expect() retries it until it matches (like `Wait Until Element Contains`).
+
+UNKNOWN = ('window.__answer = {...window.__answer, calibration: {band: "40m", text: '
+           '"Calibration unknown: these numbers may be off.\\n  The NanoVNA doesn\'t report what it\'s calibrated for.\\n"}};')
+
+
+def warning(app):
+    return app.get_by_role("region", name="Calibration warning")
+
+
+def test_an_uncovered_calibration_shows_a_warning_above_the_result(app: Page):
+    app.evaluate(UNKNOWN)
+    band_button(app, "40m").click()
+    expect(warning(app)).to_contain_text("Calibration unknown: these numbers may be off.")
+    expect(warning(app)).to_contain_text("The NanoVNA doesn't report what it's calibrated for.")
+    box, report = warning(app).bounding_box(), app.locator("#report").bounding_box()
+    assert box["y"] + box["height"] <= report["y"]  # above the result, the first thing read
+
+
+def test_calibrate_for_the_band_opens_the_calibrate_tab_on_it(app: Page):
+    app.evaluate(UNKNOWN)
+    band_button(app, "40m").click()
+    warning(app).get_by_role("button", name="Calibrate for 40m").click()
+    expect(app.get_by_role("tab", name="Calibrate")).to_have_attribute("aria-selected", "true")
+    expect(app.get_by_label("Band to calibrate")).to_have_value("40m")
+
+
+def test_say_what_its_calibrated_for_goes_to_that_menu(app: Page):
+    app.evaluate(UNKNOWN)
+    band_button(app, "40m").click()
+    warning(app).get_by_role("button", name="Say what it's calibrated for").click()
+    expect(app.get_by_label("NanoVNA calibrated for")).to_be_focused()
+
+
+def test_a_covered_band_shows_no_warning(app: Page):
+    app.evaluate(UNKNOWN)
+    band_button(app, "40m").click()
+    expect(warning(app)).to_be_visible()
+    app.evaluate("window.__answer = {...window.__answer, calibration: null};")
+    band_button(app, "40m").click()
+    expect(warning(app)).to_be_hidden()
+
+
+# --- before the first sweep (review 2026-12-16: the result column was empty) ---------------------
+
+def start(app):
+    return app.get_by_role("region", name="Getting started")
+
+
+def test_before_a_sweep_it_says_what_to_do(app: Page):
+    expect(start(app)).to_contain_text("Put the antenna's coax on PORT 1, then pick its band.")
+    expect(start(app)).to_contain_text("calibrate for that band first (Calibrate tab)")
+
+
+def test_with_no_nanovna_it_says_to_plug_it_in_first(app: Page):
+    app.evaluate('window.__nanovna = {connected: false, text: "No NanoVNA found. Is it plugged in and switched on?"}')
+    expect(start(app)).to_contain_text("Plug the NanoVNA in by USB and switch it on.")
+
+
+def test_the_result_replaces_it(app: Page):
+    band_button(app, "40m").click()
+    expect(app.locator("#report")).to_contain_text("101 points")
+    expect(start(app)).to_be_hidden()
+
+
+def test_other_tabs_dont_show_it(app: Page):
+    app.get_by_role("tab", name="Cable").click()
+    expect(start(app)).to_be_hidden()
+    app.get_by_role("tab", name="Antenna").click()
+    expect(start(app)).to_be_visible()
+
+
+# --- a button that's off says why (review 2026-12-16) ------------------------------------------
+
+@pytest.mark.parametrize("tab, box, button", [("Cable", "#no-antenna", "Check cable"),
+                                              ("Balun", "#balun-no-antenna", "Test transformer")])
+def test_an_off_check_says_to_tick_the_box_and_goes_quiet_once_ticked(app: Page, tab, box, button):
+    app.get_by_role("tab", name=tab).click()
+    check = app.get_by_role("button", name=button)
+    expect(check).to_be_disabled()
+    expect(check).to_have_accessible_description(re.compile("Tick No antenna connected first"))
+    app.locator(box).check()
+    expect(check).to_be_enabled()
+    expect(check).to_have_accessible_description("")
+
+
+# --- the result's font (review 2026-12-16): prose reads in the body font; band tables line up ------
+
+MONO = "e => /mono|menlo|consolas/i.test(getComputedStyle(e).fontFamily)"
+
+
+def test_one_bands_result_reads_in_the_body_font(app: Page):
+    band_button(app, "40m").click()
+    expect(app.locator("#report")).to_contain_text("101 points")
+    assert app.locator("#report").evaluate(MONO) is False
+
+
+def test_several_bands_keep_their_columns_lined_up(ready: Page):
+    ready.get_by_label(MULTI).check()
+    ready.get_by_role("button", name="All HF").click()
+    ready.get_by_role("button", name="Sweep").click()
+    expect(ready.locator("#report")).to_contain_text("2 bands")
+    assert ready.locator("#report").evaluate(MONO) is True
+
+
 # --- is a NanoVNA plugged in? ------------------------------------------------------------------
 
 def test_the_connection_line_follows_the_nanovna(app: Page):
@@ -903,7 +1010,7 @@ def test_the_app_is_called_matchet_with_a_capital_d(app: Page):
 # --- turning Check yourself off and on (2026-11-16) -------------------------------------------------
 # Python remembers the choice; the page asks for it at start and tells Python when it changes.
 
-SHOW_QUIZ = "Show Check yourself questions"
+SHOW_QUIZ = "Show the Check yourself quiz"  # review 2026-12-16: read awkwardly
 
 
 def test_the_box_starts_ticked_when_python_says_on(app: Page):
@@ -1124,7 +1231,7 @@ def test_test_transformer_needs_the_no_antenna_box(app: Page):
 
 def test_a_transformer_test_shows_the_report_and_swr_plot_then_clears_the_box(app: Page):
     panel = balun_tab(app)
-    app.get_by_label("Ratio").select_option("49:1")
+    app.get_by_label("Ratio", exact=True).select_option("49:1")
     app.get_by_label("Resistor").fill("2.4k")
     panel.get_by_label("No antenna connected").check()
     app.get_by_role("button", name="Test transformer").click()
@@ -1140,7 +1247,7 @@ def test_the_resistor_hint_follows_the_ratio(app: Page):
     balun_tab(app)
     resistor = app.get_by_label("Resistor")
     for ratio, ohms in (("49:1", "2450"), ("1:1", "50"), ("9:1", "450"), ("4:1", "200")):
-        app.get_by_label("Ratio").select_option(ratio)
+        app.get_by_label("Ratio", exact=True).select_option(ratio)
         expect(resistor).to_have_attribute("placeholder", f"{ohms} (default)")
 
 
@@ -1188,7 +1295,7 @@ def choke_mode(app: Page):
 
 def test_choosing_choke_swaps_the_fields_button_and_hint(app: Page):
     choke_mode(app)
-    expect(app.get_by_label("Ratio")).to_be_hidden()   # auto-waits, like Wait Until Element Is Not Visible
+    expect(app.get_by_label("Ratio", exact=True)).to_be_hidden()   # auto-waits, like Wait Until Element Is Not Visible
     expect(app.get_by_label("Resistor")).to_be_hidden()
     expect(app.get_by_role("button", name="Test choke")).to_be_visible()
     expect(app.locator("#balun-hint")).to_be_hidden()
@@ -1196,7 +1303,7 @@ def test_choosing_choke_swaps_the_fields_button_and_hint(app: Page):
     for words in ("PORT 1", "PORT 2", "Both ports", "1.8 to 54 MHz", "Never connect a radio"):
         expect(hint).to_contain_text(words)
     app.get_by_label("What to test").select_option("Transformer")
-    expect(app.get_by_label("Ratio")).to_be_visible()
+    expect(app.get_by_label("Ratio", exact=True)).to_be_visible()
     expect(app.get_by_role("button", name="Test transformer")).to_be_visible()
     expect(app.locator("#choke-hint")).to_be_hidden()
 
@@ -1333,7 +1440,7 @@ def loss_mode(app: Page):
 
 def test_choosing_through_loss_shows_connected_its_button_and_hint(app: Page):
     loss_mode(app)
-    expect(app.get_by_label("Ratio")).to_be_hidden()
+    expect(app.get_by_label("Ratio", exact=True)).to_be_hidden()
     expect(app.get_by_label("Connected", exact=True)).to_be_visible()
     expect(app.get_by_role("button", name="Test through loss")).to_be_visible()
     expect(app.locator("#balun-hint")).to_be_hidden()
