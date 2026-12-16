@@ -1,10 +1,10 @@
-"""The app's saved choices: whether to show the "Check yourself" questions and whether they're unfolded,
-whether a band report's More detail is open, whether the NanoVNA view is shown and its four traces, and the USB IDs of serial adapters the person said are their NanoVNA (a clone
+"""The app's saved choices: whether a band report's More detail is open, whether the NanoVNA view is shown and its four traces, and the USB IDs of serial adapters the person said are their NanoVNA (a clone
 with a generic chip, such as a CH340).
 
 Kept in settings.json in the folder each system uses for app settings. The file is input like any
 other (anyone with the account can edit it, and a crash can leave half of it), so anything odd in
-it means the default, never an error.
+it means the default, never an error. A file from Matchet 0.1.0 may still hold "quiz" and "quiz_open" (the
+Check yourself questions, removed 2026-12-16): they're ignored, and dropped at the next save.
 """
 
 import json
@@ -15,7 +15,7 @@ from pathlib import Path
 
 from matchet.stock_screen import DEFAULT_TRACES, check_traces
 
-DEFAULTS = {"quiz": True, "detail": False, "quiz_open": False, "nanovna_view": False, "ports": [],
+DEFAULTS = {"detail": False, "nanovna_view": False, "ports": [],
             "traces": [list(t) for t in DEFAULT_TRACES]}
 MAX_PORTS = 8  # remembered USB IDs; ours is one or two
 GENERIC_ST_ID = "0483:5740"  # the NanoVNA's USB ID, which is ST's generic one (tinySAs and more use it)
@@ -59,12 +59,8 @@ def load(path: Path | None) -> dict:
         saved = json.loads(path.read_bytes())
     except (OSError, ValueError):  # missing, unreadable, a folder, not JSON, not UTF-8
         return settings
-    if isinstance(saved, dict) and isinstance(saved.get("quiz"), bool):
-        settings["quiz"] = saved["quiz"]
     if isinstance(saved, dict) and isinstance(saved.get("detail"), bool):
         settings["detail"] = saved["detail"]
-    if isinstance(saved, dict) and isinstance(saved.get("quiz_open"), bool):
-        settings["quiz_open"] = saved["quiz_open"]
     if isinstance(saved, dict) and isinstance(saved.get("nanovna_view"), bool):
         settings["nanovna_view"] = saved["nanovna_view"]
     if isinstance(saved, dict) and "traces" in saved:

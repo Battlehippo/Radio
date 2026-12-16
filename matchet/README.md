@@ -63,8 +63,6 @@ Plug in the NanoVNA. The header says **NanoVNA connected** when Matchet has foun
 
 **Show NanoVNA screen** (on the Antenna tab) draws what the NanoVNA's own screen would show for the last sweep, with **NanoVNA traces** to pick the four traces as on the NanoVNA (SWR, Smith, phase, R, X and the rest), so you can learn to read it.
 
-Under each Antenna or Cable result, **Check yourself** asks a few questions about *your* reading, such as which way to trim or how much power comes back. You can turn it off with the checkbox under the controls.
-
 **Keyboard and screen readers:** every control is reached with Tab, and the arrow keys move between the tabs (Antenna, Cable…). On a Mac, Tab stops only at text fields unless System Settings › Keyboard › **Keyboard navigation** is on; Option-Tab reaches everything either way. Each chart has a text description a screen reader reads out, such as "40m: SWR from 7.000 to 7.300 MHz, lowest 1.3 at 7.150 MHz", and the report under it says everything the charts show.
 
 **Not found?** If the header says no NanoVNA was found, it lists your USB serial ports under **Is your NanoVNA one of these?** To see which port is the NanoVNA, unplug it and plug it back in. Choose only the NanoVNA: commands sent to a radio's cable could change the radio's settings. Also check that the USB cable carries data; a charge-only cable leaves the NanoVNA invisible.

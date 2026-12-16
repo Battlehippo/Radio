@@ -27,7 +27,6 @@ from matchet.measure import (band_for_target, file_band, measure_band, measure_b
                               measure_transformer, shown)
 from matchet.plots import fault_svg, smith_key, smith_svg, swr_svg
 from matchet.presets import PRESETS
-from matchet.quiz import antenna_questions, cable_questions
 from matchet.restricted import restricted_notice
 from matchet.scan import MAX_POINTS
 from matchet.feedline import at_antenna, feedline_from
@@ -215,7 +214,7 @@ class Api:
     def sweep(self, band, target, points, antenna_length=None, antenna_type=None, main_band=None,
               calibrated_for=None, nanovna_view=False, through_coax=False) -> dict:
         """Measure a band (or, with no band, the band the target is in); answers
-        {"ok": True, band, report, detail, swr_svg, smith_svg, quiz, notice} or {"ok": False, error}. `report` is the
+        {"ok": True, band, report, detail, swr_svg, smith_svg, notice} or {"ok": False, error}. `report` is the
         Tune section and `detail` the rest (the page folds it away). With `nanovna_view` (exactly True),
         the same sweep carries S21 too, and the answer adds `screen`: the NanoVNA view (stock_screen.py),
         its marker on the target. With `through_coax` (exactly True), the last cable check's coax is taken out
@@ -265,7 +264,6 @@ class Api:
                 "swr_svg": swr_svg(measured.readings, band, standalone=False, target_hz=measured.target_hz,
                                    antenna_end=antenna),
                 "smith_svg": smith_svg(measured.readings, standalone=False), "smith_key": smith_key(),
-                "quiz": _quiz(antenna_questions(measured.summary)),
                 "notice": restricted_notice(*span), "can_save": True,  # Save sweep now has something
                 "calibration": warning and {"band": band, "text": warning}}
 
@@ -501,7 +499,7 @@ class Api:
 
     def sweep_bands(self, bands, points, antenna_length=None, antenna_type=None, main_band=None,
                     calibrated_for=None) -> dict:
-        """Measure several bands, one scan each; answers {"ok": True, report, detail, swr_svg, smith_svg, quiz}
+        """Measure several bands, one scan each; answers {"ok": True, report, detail, swr_svg, smith_svg}
         or {"ok": False, error}. `report` is the summary and each band's Tune section, `detail` each band's
         More detail, `swr_svg` one plot per band. No Smith charts or questions: one per band is too many
         to read (a judgement, 2026-12-06). A stop or unplug partway still answers the bands done."""
@@ -517,7 +515,7 @@ class Api:
                     "detail": "".join(f"{rule}{m.band}\n{m.detail}" for m in run.measured).lstrip("\n"),
                     "swr_svg": "".join(swr_svg(m.readings, m.band, standalone=False, target_hz=m.target_hz)
                                        for m in run.measured),
-                    "smith_svg": "", "quiz": []}
+                    "smith_svg": ""}
         return self._one_at_a_time(measure)
 
     def stop_bands(self) -> dict:
@@ -542,7 +540,7 @@ class Api:
             return {"report": measured.report, "smith_svg": smith_svg(measured.readings, standalone=False, cable=True),
                     "smith_key": smith_key(cable=True),
                     "swr_svg": echoes,  # the page's plot slot: a cable has no SWR plot
-                    "quiz": _quiz(cable_questions(measured.result)), "coax": coax}
+                    "coax": coax}
         return self._one_at_a_time(measure)
 
     def transformer(self, no_antenna, ratio, resistor) -> dict:
@@ -637,22 +635,10 @@ class Api:
         return self._one_at_a_time(measure)
 
     def settings(self) -> dict:
-        """The saved choices the page shows: {"quiz", "detail", "quiz_open", "nanovna_view"}, each True or False,
-        and "traces": the NanoVNA view's four [channel, format]."""
-        return {"quiz": self._settings["quiz"], "detail": self._settings["detail"],
-                "quiz_open": self._settings["quiz_open"], "nanovna_view": self._settings["nanovna_view"],
+        """The saved choices the page shows: {"detail", "nanovna_view"}, each True or False, and "traces":
+        the NanoVNA view's four [channel, format]."""
+        return {"detail": self._settings["detail"], "nanovna_view": self._settings["nanovna_view"],
                 "traces": [list(t) for t in self._settings["traces"]]}
-
-    def set_quiz(self, on) -> dict:
-        """Show the "Check yourself" questions or not; remembered for the next launch. Answers
-        {"ok": True} or {"ok": False, error}."""
-        if refusal := self._left_page():
-            return refusal
-        if not isinstance(on, bool):
-            return {"ok": False, "error": f"Check yourself must be on or off, got {shown(on)}"}
-        with self._saving:
-            self._settings["quiz"] = on
-            return self._save_settings("the Check yourself setting")
 
     def set_nanovna_view(self, on) -> dict:
         """Show the NanoVNA view or not; remembered for the next launch. Answers {"ok": True} or
@@ -693,17 +679,6 @@ class Api:
             self._settings["detail"] = on
             return self._save_settings("whether More detail is open")
 
-    def set_quiz_open(self, on) -> dict:
-        """Unfold the "Check yourself" questions or not; remembered for the next launch. Answers
-        {"ok": True} or {"ok": False, error}."""
-        if refusal := self._left_page():
-            return refusal
-        if not isinstance(on, bool):
-            return {"ok": False, "error": f"Check yourself must be open or closed, got {shown(on)}"}
-        with self._saving:
-            self._settings["quiz_open"] = on
-            return self._save_settings("whether Check yourself is open")
-
     def _save_settings(self, what: str) -> dict:
         """Writes the settings file (when there is one); the caller holds _saving."""
         if self._settings_path is None:
@@ -740,11 +715,6 @@ class Api:
             return {"ok": False, "error": f"Unexpected error ({type(error).__name__}); details are in the log"}
         finally:
             self._busy.release()
-
-def _quiz(questions) -> list[dict]:
-    """The page's "Check yourself" questions, as plain dicts and lists for pywebview's bridge."""
-    return [{"ask": q.ask, "choices": list(q.choices), "answer": q.answer, "why": q.why} for q in questions]
-
 
 def _open_usb_dfu():
     """The NanoVNA in DFU mode over USB (usb_dfu.py), loaded only when the Firmware tab needs it."""
@@ -813,7 +783,7 @@ def _points(value) -> int:
 
 
 # What the self-test reads from the page, after opening the Cable tab and ticking its box (never
-# clicking Check cable). Check cable enabled means the page reached Python; the Check yourself box
+# clicking Check cable). Check cable enabled means the page reached Python; the Show NanoVNA screen box
 # enabled means the settings came back through the bridge.
 _PROBE = """
 document.getElementById('tab-cable').click();
@@ -825,7 +795,7 @@ box.checked = true; box.dispatchEvent(new Event('change'));
   connection: document.getElementById('connection').textContent,
   cable: document.getElementById('check-cable').disabled,
   calibrate_bands: document.getElementById('cal-band').options.length,
-  quiz_box: document.getElementById('quiz-on').disabled})
+  view_box: document.getElementById('nanovna-view').disabled})
 """
 
 
@@ -859,7 +829,7 @@ def self_test() -> int:
             except Exception as error:  # the page may not be loaded yet
                 seen.update(error=str(error))
             if seen.get("bands", 0) > 1 and seen.get("disabled") is False and seen.get("connection") \
-                    and seen.get("cable") is False and seen.get("quiz_box") is False:
+                    and seen.get("cable") is False and seen.get("view_box") is False:
                 seen.pop("error", None)
                 break
         seen.update(app_page=is_app_page(window.get_current_url()), guarded=api._current_url is not None)
@@ -869,7 +839,7 @@ def self_test() -> int:
     window = _open_window(api, f"{APP_NAME} self-test", width=500, height=250)
     webview.start(probe, window)
     print(json.dumps(seen), flush=True)
-    return 0 if seen.get("bands", 0) > 1 and seen.get("cable") is False and seen.get("quiz_box") is False \
+    return 0 if seen.get("bands", 0) > 1 and seen.get("cable") is False and seen.get("view_box") is False \
         and "error" not in seen \
         and seen.get("app_page") is True and seen.get("guarded") is True else 1
 
