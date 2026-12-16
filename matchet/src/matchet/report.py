@@ -5,7 +5,7 @@ import math
 from matchet.analysis import TWO_TO_ONE, Summary, shown
 from matchet.antenna import QUARTER_WAVE_FEET_MHZ, Antenna, resonances
 from matchet.bands import BANDS, HF_WIDE, WIDE, covers
-from matchet.balun import (DEEPEST_DB, GOOD_OHMS, MATCHED, PLENTY_OHMS, POINTS, SHALLOWEST_DB, START_HZ, STOP_HZ,
+from matchet.balun import (DEEPEST_DB, GOOD_OHMS, MATCHED, PLENTY_OHMS, POINTS, RATIOS, SHALLOWEST_DB, START_HZ, STOP_HZ,
                             WEAK_OHMS, ChokeResult, LossResult, TransformerResult)
 from matchet.cable import CableResult
 from matchet.fault import Reflections
@@ -537,8 +537,13 @@ def transformer_report(r: TransformerResult, calibrated: bool = False) -> str:
     else:
         answer = f"SWR 2 or under on {', '.join(r.matched)}; above 2 on {', '.join(r.unmatched)}."
     ohms = f"{r.resistor_ohms:g}"
-    lines = [
-        f"{r.ratio} transformer, {ohms}-ohm resistor: {answer}",
+    lines = [f"{r.ratio} transformer, {ohms}-ohm resistor: {answer}"]
+    if r.unmatched:  # what to check before the windings (2b item 3, 2026-12-16); 50 ohms x the ratio matches
+        lines += [f"  Before blaming the windings: check the resistor is the right value for the ratio "
+                  f"({50 * RATIOS[r.ratio]:g} ohms for {r.ratio})",
+                  "  with short leads, that Ratio matches the transformer, and that both connections are tight. "
+                  "Then rewind or replace it."]
+    lines += [
         "  The resistor stands in for the antenna at its best, so this is the transformer's own match:",
         "  with a real antenna on it, the SWR can only be the same or worse.",
         "",
@@ -576,8 +581,15 @@ def choke_report(r: ChokeResult, calibrated: bool = False, thru: bool = True) ->
     """The choke test in plain words. `calibrated`: calibrated here over HF wide with Both ports.
     `thru`: the NanoVNA says its calibration includes a thru and is switched on."""
     groups = [(words, [b.band for b in r.bands if b.rating == rating]) for rating, words in _CHOKE_WORDS.items()]
-    lines = ["Choke: " + "; ".join(f"{words} on {', '.join(bands)}" for words, bands in groups if bands) + ".",
-             "", "Band by band (the sweep point nearest each band's middle):"]
+    lines = ["Choke: " + "; ".join(f"{words} on {', '.join(bands)}" for words, bands in groups if bands) + "."]
+    if any(b.rating in ("fair", "weak", "beneath") for b in r.bands):
+        # What to do (2b item 3, 2026-12-16), from Palomar's RFI Tips, Tricks & Techniques: "the choking impedance
+        # increases with the SQUARE of the number of turns"; "a 2.4" toroid of mix 31 with multiple turns will
+        # suppress common mode currents in the 1-31 mhz range" (read 2026-12-16).
+        lines += ["  To raise it on those bands: add turns (the choking impedance rises with the square of the turns:",
+                  "  twice the turns, four times the impedance), or use a core of a ferrite mix made for them (a 2.4-inch",
+                  "  mix 31 toroid with several turns covers about 1 to 31 MHz). Then test again."]
+    lines += ["", "Band by band (the sweep point nearest each band's middle):"]
     for b in r.bands:
         if b.rating == "beyond":
             reading = f"over about {round(_DEEPEST_OHMS, -3):,.0f} ohms: more than this setup measures"
@@ -621,8 +633,14 @@ def loss_report(r: LossResult, calibrated: bool = False, thru: bool = True) -> s
                   f"least {max(least.loss_db, 0):.2f} dB on {least.band}.")
     else:
         answer = "no band read cleanly; see below."
-    lines = [f"Through loss, {'each of two transformers back to back' if pair else 'direct'}: {answer}",
-             "", "Band by band (the sweep point nearest each band's middle):"]
+    lines = [f"Through loss, {'each of two transformers back to back' if pair else 'direct'}: {answer}"]
+    if clean and most.loss_db > 0:
+        # No source gives a limit in dB, so the worst band in watts at a typical 100 W instead (2b item 3,
+        # 2026-12-16; typical gear, not one person's radio). Heat in the core: Palomar's power ratings page.
+        lost_w = 100 * (1 - 10 ** (-most.loss_db / 10))
+        lines.append(f"  At 100 W from the radio, about {lost_w:.0f} W is lost{' in each transformer' if pair else ''} on "
+                     f"{most.band}: it heats the {'transformer' if pair else 'item'}, or comes back to the radio.")
+    lines += ["", "Band by band (the sweep point nearest each band's middle):"]
     for b in r.bands:
         if b.status == "beyond":
             reading = f"over {DEEPEST_DB / (2 if pair else 1):g} dB{' each' if pair else ''}: almost nothing arrives"

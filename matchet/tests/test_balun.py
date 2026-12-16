@@ -95,3 +95,24 @@ def test_a_band_that_shows_as_2_00_counts_as_matched():
     readings = [Reading(r.hz, r.s11, r.impedance, 2.004, r.return_loss_db) for r in sweep(lambda hz: 2 * Z0)]
     result = analyze_transformer(readings, "49:1", 2450)
     assert len(result.matched) == 10 and result.unmatched == []
+
+
+# --- 2b item 3 (2026-12-16): above 2:1 says what to check before the windings -------------------------
+
+def test_a_transformer_above_2_says_what_to_check_under_the_answer():
+    from matchet.report import transformer_report
+    text = transformer_report(analyze_transformer(sweep(rising), "49:1", 2450), calibrated=True)
+    assert text.splitlines()[1:3] == [
+        "  Before blaming the windings: check the resistor is the right value for the ratio (2450 ohms for 49:1)",
+        "  with short leads, that Ratio matches the transformer, and that both connections are tight. Then rewind or replace it.",
+    ]
+
+
+def test_the_right_resistor_follows_the_ratio():
+    from matchet.report import transformer_report
+    assert "(450 ohms for 9:1)" in transformer_report(analyze_transformer(sweep(lambda hz: 150), "9:1", 450))
+
+
+def test_matched_everywhere_says_nothing_to_check():
+    from matchet.report import transformer_report
+    assert "Before blaming" not in transformer_report(analyze_transformer(sweep(lambda hz: Z0), "49:1", 2450))
