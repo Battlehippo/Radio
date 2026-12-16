@@ -164,7 +164,9 @@
       <button id="fw-choose" type="button" disabled>Choose file…</button>
       <p id="fw-file" role="status"></p>
       <label for="fw-sha">Release SHA-256 (optional)</label>
-      <input id="fw-sha" type="text" autocomplete="off" spellcheck="false" maxlength="80">
+      <input id="fw-sha" type="text" autocomplete="off" spellcheck="false" maxlength="80" aria-describedby="fw-sha-hint">
+      <p id="fw-sha-hint" class="hint">It's in SHA256SUMS.txt on the release page. Download that file into the same
+        folder as the firmware and it's filled in for you.</p>
       <label><input id="fw-source" type="checkbox"> I know where this file came from</label>
       <button id="fw-install" type="submit" disabled>Install</button>
     </form>

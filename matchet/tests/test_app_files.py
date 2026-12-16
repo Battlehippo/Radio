@@ -197,6 +197,25 @@ def test_the_window_dialog_answers_one_path_or_none(answer, path):
     assert options["file_types"] == ("Touchstone (*.s1p)",)
 
 
+def test_restore_opens_in_the_backups_folder(tmp_path):
+    # User 2026-12-16: it opened where the firmware was, and the firmware got picked as the backup
+    pytest.importorskip("webview")
+    api = Api(connect=None, backups_dir=tmp_path)
+    api._window = FakeWindow(None)
+    api._window_dialog("backup", "")
+    api._window_dialog("firmware", "")
+    assert api._window.asked[0][1]["directory"] == str(tmp_path)
+    assert "directory" not in api._window.asked[1][1]  # the firmware: wherever it was downloaded
+
+
+def test_with_no_backups_yet_restore_opens_where_it_would(tmp_path):
+    pytest.importorskip("webview")
+    api = Api(connect=None, backups_dir=tmp_path / "none yet")
+    api._window = FakeWindow(None)
+    api._window_dialog("backup", "")
+    assert "directory" not in api._window.asked[0][1]
+
+
 def test_open_uses_the_open_dialog():
     webview = pytest.importorskip("webview")
     api = Api(connect=None)

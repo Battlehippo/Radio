@@ -327,7 +327,9 @@ class Api:
 
     def firmware_choose(self) -> dict:
         """Choose a firmware file in the window's dialog and check it (criterion 4) before anything else:
-        {"ok": True, "file": {name, size, sha256}} (file None if cancelled), or {"ok": False, error, file}."""
+        {"ok": True, "file": {name, size, sha256, listed}} (file None if cancelled), or {"ok": False, error, file}.
+        `listed`: the checksum the release's SHA256SUMS.txt beside the file gives it, None when there's none;
+        a file that doesn't match it is refused."""
         def choose():
             path = self._choose_file("firmware", "")
             if not path:
@@ -344,11 +346,17 @@ class Api:
             except OSError as error:
                 raise ValueError(f"Couldn't open {name}: {error.strerror or error}") from None
             shown_file = {"name": name, "size": size,
-                          "sha256": hashlib.sha256(data).hexdigest() if size == len(data) else ""}
+                          "sha256": hashlib.sha256(data).hexdigest() if size == len(data) else "", "listed": None}
             try:
                 check_firmware(data if size == len(data) else data + b"\0")  # over the cap: too big, said so
-            except FirmwareError as error:
+                listed = _listed_checksum(path)
+            except (FirmwareError, ValueError) as error:
                 return {"ok": False, "error": str(error), "file": shown_file}
+            if listed is not None and listed != shown_file["sha256"]:
+                return {"ok": False, "file": shown_file,
+                        "error": f"{name} doesn't match the checksum SHA256SUMS.txt beside it gives it: the download "
+                                 "is damaged or isn't the release's. Delete it and download it again."}
+            shown_file["listed"] = listed
             self._firmware = (name, data)
             return {"file": shown_file}
         return self._one_at_a_time(choose)
@@ -392,6 +400,10 @@ class Api:
         return self._flashing(restore)
 
     def _restore(self, flasher, path: Path) -> dict:
+        if not path.with_name(path.name + ".sha256").exists():  # every backup has one: this isn't a backup
+            raise ValueError(f"{_cut_name(path.name)} isn't a backup Matchet saved (each has a .sha256 file beside "
+                             f"it). Backups are in {self._backups}, named nanovna-h-backup-<date>-<time>.bin. "
+                             "Nothing was changed.")
         check_backup(path)
         before = flasher().restore(path, backup_dir=self._backups)
         self._failed_backup = None
@@ -432,8 +444,10 @@ class Api:
             raise ValueError("No window to show a file dialog in")
         types = {"firmware": ("Firmware (*.bin)",), "backup": ("NanoVNA backup (*.bin)",)}.get(
             kind, ("Touchstone (*.s1p)",))
+        # Restore starts in the backups folder (user 2026-12-16: it opened where the firmware was downloaded)
+        where = {"directory": str(self._backups)} if kind == "backup" and self._backups.is_dir() else {}
         chosen = self._window.create_file_dialog(webview.SAVE_DIALOG if kind == "save" else webview.OPEN_DIALOG,
-                                                 save_filename=suggested, file_types=types)
+                                                 save_filename=suggested, file_types=types, **where)
         if not chosen:
             return None
         return chosen if isinstance(chosen, str) else chosen[0]  # backends answer a path or a list of them
@@ -711,6 +725,38 @@ def _open_usb_dfu():
     """The NanoVNA in DFU mode over USB (usb_dfu.py), loaded only when the Firmware tab needs it."""
     from matchet.usb_dfu import open_dfu
     return open_dfu()
+
+
+SUMS_NAME = "SHA256SUMS.txt"  # as each Matchet release publishes it, in sha256sum's format
+SUMS_MAX = 64 * 1024  # a release's list is a few hundred bytes: anything past this isn't one
+SUMS_LINE = re.compile(r"([0-9a-fA-F]{64}) [ *](.+)")  # sha256sum: checksum, space, space or * (binary), name
+
+
+def _listed_checksum(path: Path) -> str | None:
+    """The checksum SHA256SUMS.txt in the same folder lists for this file's name, lowercase; None when
+    there's no such list or it doesn't list this name. A list that isn't one: ValueError (never trusted)."""
+    sums = path.with_name(SUMS_NAME)
+    try:
+        with open(sums, "rb") as file:
+            raw = file.read(SUMS_MAX + 1)
+    except FileNotFoundError:
+        return None
+    except OSError as error:
+        raise ValueError(f"Couldn't open the {SUMS_NAME} beside it: {error.strerror or error}") from None
+    if len(raw) > SUMS_MAX:
+        raise ValueError(f"The {SUMS_NAME} beside it is too big to be a release's checksum list: "
+                         "move it away, or replace it with the release's")
+    try:
+        text = raw.decode("ascii")
+    except UnicodeDecodeError:
+        raise ValueError(f"The {SUMS_NAME} beside it isn't a checksum list (it isn't plain text): "
+                         "move it away, or replace it with the release's") from None
+    found = {match[1].lower() for line in text.splitlines()
+             if (match := SUMS_LINE.fullmatch(line.strip("\r"))) and match[2] == path.name}
+    if len(found) > 1:
+        raise ValueError(f"The {SUMS_NAME} beside it lists {_cut_name(path.name)} twice, with different "
+                         "checksums: download it again from the release")
+    return found.pop() if found else None
 
 
 def _checksum(text) -> str | None:

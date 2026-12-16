@@ -45,6 +45,26 @@ def test_install_waits_for_a_good_file_and_its_source(app: Page):  # noqa: F811
     expect(install).to_be_enabled()  # the release's checksum is enough
 
 
+def test_the_releases_checksum_beside_the_file_fills_itself_in(app: Page):  # noqa: F811
+    # Python found the file's line in the SHA256SUMS.txt beside it (user 2026-12-16): nothing to paste
+    app.evaluate('window.__fwChoose = {ok: true, file: {name: "matchet-h.bin", size: 88480, '
+                 'sha256: "588aa1cc", listed: "588aa1cc"}}')
+    firmware_tab(app)
+    choose(app)
+    expect(app.get_by_label("Release SHA-256")).to_have_value("588aa1cc")
+    expect(app.locator("#fw-file")).to_contain_text("matches the release's SHA256SUMS.txt")
+    expect(app.get_by_role("button", name="Install")).to_be_enabled()  # no tick needed
+
+
+def test_with_no_list_beside_it_the_field_says_where_the_checksum_is(app: Page):  # noqa: F811
+    firmware_tab(app)
+    choose(app)  # the fake's file has no listed checksum
+    expect(app.get_by_label("Release SHA-256")).to_have_value("")
+    expect(app.locator("#fw-file")).not_to_contain_text("matches")
+    expect(app.locator("#fw-sha-hint")).to_contain_text("SHA256SUMS.txt")
+    expect(app.locator("#fw-sha-hint")).to_contain_text("same folder")
+
+
 def test_a_refused_file_says_why_and_install_stays_off(app: Page):  # noqa: F811
     app.evaluate('window.__fwChoose = {ok: false, error: "This firmware is for the 4\\" NanoVNA-H4", '
                  'file: {name: "h4.bin", size: 100, sha256: "ff"}}')

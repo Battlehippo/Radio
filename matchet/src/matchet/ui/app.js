@@ -788,7 +788,9 @@ $("fw-sha").addEventListener("input", fwAllow);
 $("fw-source").addEventListener("change", fwAllow);
 
 function fwShowFile(file) {
-  $("fw-file").textContent = file ? `${file.name}: ${file.size.toLocaleString("en-US")} bytes, SHA-256 ${file.sha256 || "(not worked out: too big)"}` : "";
+  $("fw-file").textContent = file ? `${file.name}: ${file.size.toLocaleString("en-US")} bytes, SHA-256 ${file.sha256 || "(not worked out: too big)"}`
+    + (file.listed ? ", matches the release's SHA256SUMS.txt" : "") : "";
+  if (file && file.listed) $("fw-sha").value = file.listed;  // found beside it: nothing to paste
 }
 
 $("fw-choose").addEventListener("click", async () => {
