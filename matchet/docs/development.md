@@ -24,10 +24,13 @@ On Linux, install GTK and WebKit first (Ubuntu 24.04 package names): `sudo apt i
 .venv/bin/pytest                               # everything that needs no hardware
 ```
 
-The tests use no hardware. Replies recorded byte for byte from a real NanoVNA-H (`tests/fixtures/`) are played back through a fake serial port. `tests/fixtures/original_fw/` holds replies built from the original firmware's source, since there's no such device here. Two opt-in suites need the real thing:
+The tests use no hardware. Replies recorded byte for byte from a real NanoVNA-H (`tests/fixtures/`) are played back through a fake serial port. `tests/fixtures/original_fw/` holds replies built from the original firmware's source, since there's no such device here. Three opt-in suites need the real thing:
 
 ```
 MATCHET_HARDWARE=1 .venv/bin/pytest tests/test_hardware.py   # NanoVNA plugged in: reads, plus one 40 m scan
+make -C ~/git/NanoVNA-D/matchet sim OUT=/tmp/matchet-sim   # the simulator's screens, same fork commit as the unit
+MATCHET_HARDWARE=1 MATCHET_SIM_SCREENS=/tmp/matchet-sim/screens .venv/bin/pytest tests/test_hardware_screens.py
+                                      # Matchet's firmware, unit on Home: walks Settings and Bands, compares pixels
 MATCHET_WINDOW=1 .venv/bin/pytest tests/test_window.py       # the real pywebview window (~5 s)
 ```
 
@@ -57,6 +60,8 @@ MATCHET_WINDOW=1 .venv/bin/pytest tests/test_window.py       # the real pywebvie
 | `test_guards.py` | Tests get a temporary home folder and can't reach real USB |
 | `test_notices.py` | The packaged app's third-party license notices |
 | `test_hardware.py`, `test_hardware_dfu.py` | The real NanoVNA (opt-in) |
+| `test_hardware_screen.py` | The hardware check's screen helpers: capture decoding, its own command allowlist (capture, touch, release; never in the app's), on-screen whole-number taps (T1, T2) |
+| `test_hardware_screens.py` | Matchet's handheld screens on the unit against the simulator (opt-in) |
 
 GitHub Actions runs the tests on every push that touches this folder (`.github/workflows/matchet-tests.yml`, Python 3.12 and 3.15), then `pip-audit`. Gitleaks scans the whole repository for committed secrets.
 
