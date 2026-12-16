@@ -17,7 +17,7 @@ import os
 from pathlib import Path
 
 import pytest
-from hardware_screen import Screen, diff_picture, differences, read_bmp, write_bmp
+from hardware_screen import Screen, diff_picture, differences, in_palette, read_bmp, write_bmp
 from serial.tools import list_ports
 
 from matchet.device import NanoVNA, find_port
@@ -61,6 +61,13 @@ def screen():
     nano.close()
 
 
+def expected(screen, sims, name):
+    """The simulator's screen as the unit's `capture rle` can show it (its palette: other colors as its first).
+    So button colors and the highlight aren't compared, only what's on screen and where (the simulator checks
+    the colors)."""
+    return in_palette(read_bmp(sims / f"{name}.bmp"), screen.palette)
+
+
 def mismatch(shot, expected, name, ignore) -> str:
     """'' if the unit shows the expected screen, else what differs (with pictures saved to look at)."""
     bad = differences(shot, expected, ignore)
@@ -77,12 +84,12 @@ def mismatch(shot, expected, name, ignore) -> str:
 def test_the_screens_match_the_simulator(screen, sims):
     shot = screen.capture()
     homes = [f"home-full-{i}" for i in range(6)] + ["settings-home"]
-    if not any(not differences(shot, read_bmp(sims / f"{h}.bmp"), (BATTERY,)) for h in homes):
+    if not any(not differences(shot, expected(screen, sims, h), (BATTERY,)) for h in homes):
         OUT.mkdir(parents=True, exist_ok=True)
         write_bmp(OUT / "start-unit.bmp", shot)
         pytest.fail(f"The unit isn't on Home (or its Home differs from the simulator's); nothing was tapped. "
                     f"Put it on Home and run again. What it showed: {OUT / 'start-unit.bmp'}")
     for tap, name, ignore in WALK:
         screen.tap(*tap)
-        problem = mismatch(screen.capture(), read_bmp(sims / f"{name}.bmp"), name, ignore)
+        problem = mismatch(screen.capture(), expected(screen, sims, name), name, ignore)
         assert not problem, problem  # stop here: the next tap would land on an unchecked screen

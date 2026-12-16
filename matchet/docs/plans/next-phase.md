@@ -85,6 +85,19 @@ unit); the wrong-part message adds "screw it on fully".
 PORT 1) never finished: the screen froze on the 40m detail screen and USB stopped answering; a power cycle
 brought it back with slot 1. Not yet reproduced; to diagnose.
 
+**Diagnosed in part, 2026-12-16 (NanoVNA-D's, not Matchet's):** the USB command `capture` (the full
+153,600-byte screen) locks the NanoVNA up within 1 to 24 tries: the transfer stops partway, USB goes silent
+and the jog does nothing; unplugging the cable doesn't bring it back (it isn't even seen as a USB device),
+only a power cycle does. Stock NanoVNA-D 1.2.46, built from the same source, does the same (try 24). Still
+locked up with each change: capture on the sweep thread only (no `CMD_RUN_IN_UI`), 2 s between captures,
+64-byte writes, 1-row screen reads. Never locked up: `capture rle` x200 (reads the whole screen the same
+way, sends a few bytes a row), `data 0` + `frequencies` x700 (about 2.6 MB of text). Left: the USB code
+(ChibiOS/NanoVNA-D) under a long, fast binary send; finding it needs a debugger (ST-Link on SWD). No PC
+test can reach it; the repro is a script (repeat `capture` from Home, fails within about 30 s). The
+morning's freeze was during a `scan`, not a capture: same lockup or not, unknown. The Matchet app never
+sends `capture`; NanoVNA-Saver's screenshot does. `capture rle` can't replace it in the screen test: it
+keeps only NanoVNA-D's 32 palette colors, and 23 of Matchet's 25 aren't among them.
+
 ### 1c. Release checklist for 0.1.0 (not a pre-release)
 
 1. One install from the app's Firmware tab (backup made first, restore tested).
