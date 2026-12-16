@@ -387,6 +387,32 @@ def test_restore_says_what_the_backup_holds_and_asks(tmp_path, text, says):
     assert "calibrations and settings" in message and "backed up first" in message
 
 
+def test_an_older_backup_says_which_is_newest(tmp_path):
+    # User 2026-12-16: picked "the latest" at the top of the dialog, which sorts by name: the oldest
+    folder = tmp_path / "backups"
+    old = backup_holding(folder, "nanovna-h-backup-2026-12-13-152217.bin", FACTORY)
+    backup_holding(folder, "nanovna-h-backup-2026-12-16-094155.bin", MATCHET)
+    backup_holding(folder, "nanovna-h-backup-2026-12-16-105455.bin", MATCHET)
+    (folder / "notes.bin").write_bytes(b"x")  # not a backup's name: never the newest
+    confirm = Confirm()
+    api, _ = flash_api(tmp_path, old, dfu=FakeDfu(), confirm=confirm)
+    api.firmware_restore()
+    [(_, message)] = confirm.asked
+    assert message.startswith("This isn't your newest backup. The newest is nanovna-h-backup-2026-12-16-105455.bin, "
+                              "saved Dec 16 2026 at 10:54. ")
+    assert "the original NanoVNA.com firmware 1.2.43" in message
+
+
+def test_the_newest_backup_has_no_warning(tmp_path):
+    folder = tmp_path / "backups"
+    backup_holding(folder, "nanovna-h-backup-2026-12-13-152217.bin", FACTORY)
+    newest = backup_holding(folder, "nanovna-h-backup-2026-12-16-105455.bin", MATCHET)
+    confirm = Confirm()
+    api, _ = flash_api(tmp_path, newest, dfu=FakeDfu(), confirm=confirm)
+    api.firmware_restore()
+    assert confirm.asked[0][1].startswith("This backup, saved Dec 16 2026 at 10:54")
+
+
 def test_saying_no_writes_nothing(tmp_path):
     dfu = FakeDfu()
     path = backup_holding(tmp_path / "backups", "nanovna-h-backup-2026-12-13-152217.bin", FACTORY)
