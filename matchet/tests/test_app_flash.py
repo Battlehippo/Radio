@@ -22,7 +22,18 @@ def nano_answering(port):
     return NanoVNA(FakeLink({b"version": b"version\r\n1.2.46\r\nch> "}))
 
 
-def flash_api(tmp_path, *answers, dfu=None, connect=nano_answering):
+class Confirm:
+    """The window's yes/no dialog: answers `yes`, remembers what it was asked."""
+
+    def __init__(self, yes=True):
+        self.yes, self.asked = yes, []
+
+    def __call__(self, title, message):
+        self.asked.append((title, message))
+        return self.yes
+
+
+def flash_api(tmp_path, *answers, dfu=None, connect=nano_answering, confirm=None):
     """An Api whose dialogs answer `answers` in turn; `dfu` is what open_dfu finds (None: nothing)."""
     opened = []
 
@@ -33,7 +44,7 @@ def flash_api(tmp_path, *answers, dfu=None, connect=nano_answering):
             raise DfuError("No NanoVNA in DFU mode found. Check the USB cable, and that the screen is white.")
         return dfu
 
-    api = Api(connect=connect, choose_file=Chooser(*answers), open_dfu=open_dfu,
+    api = Api(connect=connect, choose_file=Chooser(*answers), open_dfu=open_dfu, confirm=confirm or Confirm(),
               backups_dir=tmp_path / "backups", pause=lambda seconds: None)
     return api, opened
 
@@ -338,6 +349,67 @@ def test_a_file_that_isnt_a_backup_says_where_the_backups_are(tmp_path):
     assert "matchet-firmware-H.bin isn't a backup" in answer["error"]
     assert str(tmp_path / "backups") in answer["error"] and "nanovna-h-backup-" in answer["error"]
     assert "Nothing was changed" in answer["error"]
+
+
+# --- Saying what a backup holds before putting it back (user 2026-12-16: 55 backups named by date; a Dec 13
+# one put the factory firmware and its calibration back, unannounced) ----------------------------------------
+
+def backup_holding(folder, name, program_text: bytes):
+    """A backup file as the flasher saves one (128 KB and its .sha256), with this text in its program."""
+    folder.mkdir(parents=True, exist_ok=True)
+    data = bytearray(stock_memory())
+    data[1000:1000 + len(program_text)] = program_text
+    path = folder / name
+    path.write_bytes(bytes(data))
+    (folder / (name + ".sha256")).write_text(f"{hashlib.sha256(bytes(data)).hexdigest()}  {name}\n")
+    return str(path)
+
+
+MATCHET = b"Matchet\0Version: 1.2.46 [p:101, IF:12k]\0Build Time: Dec 16 2026 - 09:23:40\0"
+FACTORY = b"2019-2025 Copyright NanoVNA.com\0Version: 1.2.43 [p:101]\0Build Time: Feb 19 2025 - 21:36:54\0"
+NANOVNA_D = b"Copyright @DiSlord (based on @edy555 source)\0Version: 1.2.46 [p:101]\0Build Time: Aug 17 2025 - 20:37:13\0"
+
+
+@pytest.mark.parametrize("text, says", [
+    (MATCHET, "Matchet 1.2.46, built Dec 16 2026 09:23"),
+    (FACTORY, "the original NanoVNA.com firmware 1.2.43, built Feb 19 2025 21:36"),
+    (NANOVNA_D, "NanoVNA-D 1.2.46, built Aug 17 2025 20:37"),
+    (b"", "firmware Matchet can't name"),
+])
+def test_restore_says_what_the_backup_holds_and_asks(tmp_path, text, says):
+    dfu, confirm = FakeDfu(), Confirm()
+    path = backup_holding(tmp_path / "backups", "nanovna-h-backup-2026-12-13-152217.bin", text)
+    api, _ = flash_api(tmp_path, path, dfu=dfu, confirm=confirm)
+    assert api.firmware_restore()["ok"] is True
+    [(title, message)] = confirm.asked
+    assert says in message
+    assert message.startswith("This backup, saved Dec 13 2026 at 15:22, holds ")
+    assert "calibrations and settings" in message and "backed up first" in message
+
+
+def test_saying_no_writes_nothing(tmp_path):
+    dfu = FakeDfu()
+    path = backup_holding(tmp_path / "backups", "nanovna-h-backup-2026-12-13-152217.bin", FACTORY)
+    api, opened = flash_api(tmp_path, path, dfu=dfu, confirm=Confirm(yes=False))
+    assert api.firmware_restore() == {"ok": True, "restored": None}
+    assert opened == [] and [op for op, *_ in dfu.log if op in ("erase_page", "write")] == []
+
+
+def test_a_damaged_backup_is_refused_before_asking(tmp_path):
+    path = backup_holding(tmp_path / "backups", "nanovna-h-backup-2026-12-13-152217.bin", FACTORY)
+    open(path, "r+b").write(b"\xff")  # its first byte changed: no longer matches its .sha256
+    confirm = Confirm()
+    api, _ = flash_api(tmp_path, path, dfu=FakeDfu(), confirm=confirm)
+    assert "doesn't match its checksum" in api.firmware_restore()["error"] and confirm.asked == []
+
+
+def test_a_backup_renamed_still_says_what_it_holds(tmp_path):
+    path = backup_holding(tmp_path / "backups", "my-backup.bin", MATCHET)
+    confirm = Confirm()
+    api, _ = flash_api(tmp_path, path, dfu=FakeDfu(), confirm=confirm)
+    api.firmware_restore()
+    [(_, message)] = confirm.asked
+    assert "Matchet 1.2.46" in message and "saved" not in message  # no date to read from its name
 
 
 def test_restore_cancelled(tmp_path):

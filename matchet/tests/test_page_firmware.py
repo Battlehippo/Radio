@@ -65,6 +65,23 @@ def test_with_no_list_beside_it_the_field_says_where_the_checksum_is(app: Page):
     expect(app.locator("#fw-sha-hint")).to_contain_text("same folder")
 
 
+def test_on_the_firmware_tab_no_nanovna_is_expected_in_dfu_mode(app: Page):  # noqa: F811
+    # User 2026-12-16: in DFU mode the status said "No NanoVNA found" while Restore found it
+    app.evaluate('window.__nanovna = {connected: false, text: "No NanoVNA found. Is it plugged in and switched on?"}')
+    connection = app.get_by_role("status", name="NanoVNA")
+    expect(connection).to_have_text("No NanoVNA found. Is it plugged in and switched on?")
+    firmware_tab(app)
+    expect(connection).to_have_text("No NanoVNA in normal mode. In DFU mode (white screen) that's expected: "
+                                     "Install and Restore find it there.")
+    app.get_by_role("tab", name="Antenna").click()
+    expect(connection).to_have_text("No NanoVNA found. Is it plugged in and switched on?")
+
+
+def test_on_the_firmware_tab_a_connected_nanovna_still_says_so(app: Page):  # noqa: F811
+    firmware_tab(app)
+    expect(app.get_by_role("status", name="NanoVNA")).to_have_text("NanoVNA connected (/dev/cu.usbmodem401)")
+
+
 def test_a_refused_file_says_why_and_install_stays_off(app: Page):  # noqa: F811
     app.evaluate('window.__fwChoose = {ok: false, error: "This firmware is for the 4\\" NanoVNA-H4", '
                  'file: {name: "h4.bin", size: 100, sha256: "ff"}}')

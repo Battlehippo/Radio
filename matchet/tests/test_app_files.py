@@ -216,6 +216,23 @@ def test_with_no_backups_yet_restore_opens_where_it_would(tmp_path):
     assert "directory" not in api._window.asked[0][1]
 
 
+class FakeConfirmWindow:
+    def __init__(self, answer):
+        self.answer, self.asked = answer, []
+
+    def create_confirmation_dialog(self, title, message):
+        self.asked.append((title, message))
+        return self.answer
+
+
+@pytest.mark.parametrize("answer, go", [(True, True), (False, False), (None, False)])
+def test_the_window_asks_yes_or_no(answer, go):
+    api = Api(connect=None)
+    api._window = FakeConfirmWindow(answer)
+    assert api._window_confirm("Restore this backup?", "It holds Matchet 1.2.46.") is go
+    assert api._window.asked == [("Restore this backup?", "It holds Matchet 1.2.46.")]
+
+
 def test_open_uses_the_open_dialog():
     webview = pytest.importorskip("webview")
     api = Api(connect=None)

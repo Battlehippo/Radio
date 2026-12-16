@@ -32,7 +32,7 @@ from matchet.restricted import restricted_notice
 from matchet.scan import MAX_POINTS
 from matchet.feedline import at_antenna, feedline_from
 from matchet.flasher import (DFU_STEPS, FLASH_SIZE, DfuError, FirmwareError, FlashError, Flasher, check_backup,
-                             check_firmware, running_now)
+                             check_firmware, describe_backup, running_now)
 from matchet.match import match_lines
 from matchet.report import through_coax as through_coax_lines
 from matchet.stock_screen import check_traces, stock_screen
@@ -111,10 +111,12 @@ class Api:
     everything else here is private (a leading underscore)."""
 
     def __init__(self, connect=connect_nanovna, ports=list_ports.comports, settings_path: Path | None = None,
-                 choose_file=None, open_dfu=None, backups_dir: Path | None = None, pause=time.sleep):
+                 choose_file=None, open_dfu=None, backups_dir: Path | None = None, pause=time.sleep, confirm=None):
         self._ports = ports
         # choose_file(kind "open" or "save", suggested name) -> path or None (cancelled); tests give a fake.
         self._choose_file = choose_file or self._window_dialog
+        # confirm(title, message) -> True to go ahead: the window's yes/no dialog; tests give a fake.
+        self._confirm = confirm or self._window_confirm
         self._window = None  # set by _open_window, for its file dialogs
         # The Firmware tab (flasher.py): the NanoVNA in DFU mode, where backups go (as `matchet flash`), the
         # chosen file once it passed every check, and the backup a failed install left. The page never
@@ -388,7 +390,11 @@ class Api:
             path = self._choose_file("backup", "")
             if not path:
                 return {"restored": None}
-            return self._restore(flasher, Path(path))
+            path = Path(path)
+            self._is_backup(path)
+            if not self._confirm("Restore this backup?", describe_backup(check_backup(path), path.name)):
+                return {"restored": None}  # nothing written, the NanoVNA never opened
+            return self._restore(flasher, path)
         return self._flashing(restore)
 
     def firmware_restore_last(self) -> dict:
@@ -399,11 +405,14 @@ class Api:
             return self._restore(flasher, self._failed_backup)
         return self._flashing(restore)
 
-    def _restore(self, flasher, path: Path) -> dict:
+    def _is_backup(self, path: Path) -> None:
         if not path.with_name(path.name + ".sha256").exists():  # every backup has one: this isn't a backup
             raise ValueError(f"{_cut_name(path.name)} isn't a backup Matchet saved (each has a .sha256 file beside "
                              f"it). Backups are in {self._backups}, named nanovna-h-backup-<date>-<time>.bin. "
                              "Nothing was changed.")
+
+    def _restore(self, flasher, path: Path) -> dict:
+        self._is_backup(path)
         check_backup(path)
         before = flasher().restore(path, backup_dir=self._backups)
         self._failed_backup = None
@@ -435,6 +444,12 @@ class Api:
 
     def _set_step(self, text: str) -> None:
         self._step = text
+
+    def _window_confirm(self, title: str, message: str) -> bool:
+        """The window's own yes/no dialog."""
+        if self._window is None:
+            raise ValueError("No window to ask in")
+        return self._window.create_confirmation_dialog(title, message) is True
 
     def _window_dialog(self, kind: str, suggested: str) -> str | None:
         """The window's own dialog: "open" or "save" a .s1p sweep, or open a "firmware" or "backup" .bin."""

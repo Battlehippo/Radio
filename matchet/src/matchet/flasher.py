@@ -105,6 +105,38 @@ def check_backup(backup_file) -> bytes:
     return data
 
 
+_VERSION = re.compile(rb"Version: ([0-9][0-9.]{0,15})")
+_BUILT = re.compile(rb"Build Time: ([A-Z][a-z]{2}) +([0-9]{1,2}) ([0-9]{4}) - ([0-9]{2}:[0-9]{2})")
+_SAVED = re.compile(r"nanovna-h-backup-([0-9]{4})-([0-9]{2})-([0-9]{2})-([0-9]{2})([0-9]{2})[0-9]{2}\.bin")
+_MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+
+
+def describe_backup(data: bytes, name: str) -> str:
+    """What putting this backup back means, from the firmware's own text in it and the date in its name
+    (user 2026-12-16: 55 backups named by date, and the factory one got restored by mistake)."""
+    program = data[:PROGRAM_SIZE]
+    if b"Matchet" in program:
+        firmware = "Matchet"
+    elif b"Copyright NanoVNA.com" in program:
+        firmware = "the original NanoVNA.com firmware"
+    elif b"@DiSlord" in program:
+        firmware = "NanoVNA-D"
+    else:
+        firmware = "firmware Matchet can't name"
+    if version := _VERSION.search(program):
+        firmware += " " + version[1].decode("ascii")
+    if built := _BUILT.search(program):
+        month, day, year, time_of_day = (part.decode("ascii") for part in built.groups())
+        firmware += f", built {month} {int(day)} {year} {time_of_day}"
+    saved = ""
+    if when := _SAVED.fullmatch(name):
+        year, month, day, hour, minute = when.groups()
+        if 1 <= int(month) <= 12:
+            saved = f", saved {_MONTHS[int(month) - 1]} {int(day)} {year} at {hour}:{minute},"
+    return (f"This backup{saved} holds {firmware}. Its calibrations and settings replace the ones on the "
+            "NanoVNA now, which is backed up first.")
+
+
 class Flasher:
     """Installs, backs up and restores through `dfu`: anything with memory_layout(), read(address,
     length), erase_page(address), write(address, data) and leave(). There's deliberately nothing for

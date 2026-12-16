@@ -121,14 +121,28 @@ function forgetCalibration() {
     "uses its saved calibration. Choose what that is, or calibrate again.";
 }
 
+// In DFU mode the NanoVNA has no serial port, so the check (which only lists serial ports) can't see it:
+// on the Firmware tab that's expected, not a fault (user 2026-12-16: "No NanoVNA found" while Restore found it).
+const DFU_EXPECTED = "No NanoVNA in normal mode. In DFU mode (white screen) that's expected: Install and Restore find it there.";
+let lastConnection = null;
+
+function showConnection() {
+  if (lastConnection === null) return;
+  const onFirmware = $("tab-firmware").getAttribute("aria-selected") === "true";
+  const expected = onFirmware && !lastConnection.connected;
+  $("connection").textContent = expected ? DFU_EXPECTED : lastConnection.text;
+  $("connection").className = lastConnection.connected ? "connected" : expected ? "" : "missing";
+}
+
 async function checkConnection() {
   try {
     const answer = await window.pywebview.api.nanovna();
-    $("connection").textContent = answer.text;
-    $("connection").className = answer.connected ? "connected" : "missing";
+    lastConnection = answer;
+    showConnection();
     if (wasConnected && !answer.connected) forgetCalibration();
     wasConnected = answer.connected === true;
   } catch (error) {
+    lastConnection = null;  // a tab switch mustn't bring back an old answer
     $("connection").textContent = `Couldn't check for the NanoVNA: ${error}`;
     $("connection").className = "missing";
   }
@@ -487,6 +501,7 @@ function selectTab(tab) {
   }
   $("quiz-option").hidden = tab === $("tab-calibrate") || tab === $("tab-balun") || tab === $("tab-firmware");  // these ask no questions
   $("nanovna-view-option").hidden = tab === $("tab-firmware");  // nothing to draw while installing
+  showConnection();  // the Firmware tab words a missing NanoVNA differently
   $("traces").hidden = tab === $("tab-firmware") || !$("nanovna-view").checked;
   // A band's results aren't this cable's (or the other way round), and the boxes are confirmed afresh.
   show({ ok: true, report: "", smith_svg: "" });
