@@ -133,8 +133,9 @@ keeps only NanoVNA-D's 32 palette colors, and 23 of Matchet's 25 aren't among th
    non-backup says where they are). Restore wrote correctly, but the wrong backups were picked: 55 named only
    by date, and a restore rolls back calibration and settings too, unannounced (a Dec 13 factory backup,
    then an older CI build); `matchet flash --restore` put 094155 back. While in DFU the window's status says
-   "No NanoVNA found", while the tab finds it. Open: show what a backup holds and confirm; the status
-   wording on the Firmware tab. Done again after those.
+   "No NanoVNA found", while the tab finds it. Both fixed (Radio 2b33133: Restore says what a backup holds
+   and asks; the tab's status expects DFU mode); the user checked the screens, nothing installed.
+   **Still to do:** one real install and restore through the tab with these fixes.
 2. DFU from Matchet's Settings > Firmware update; then the DFU steps in flasher.py updated to say whether
    it's safe.
 3. Windows hand test of the new beta (find, sweep, Firmware tab).
