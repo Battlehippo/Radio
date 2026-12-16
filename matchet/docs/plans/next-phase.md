@@ -138,8 +138,8 @@ keeps only NanoVNA-D's 32 palette colors, and 23 of Matchet's 25 aren't among th
    **Rerun 2026-12-16 10:53-10:55:** install of beta.24 and two restores through the tab, all written
    correctly; the restores picked the oldest backups again ("the latest" at the top of the macOS dialog,
    which sorts by name). Fixed (f3cd6ae): the confirmation says when a backup isn't the newest, and names
-   it. `matchet flash --restore` put 105305 back. **Still to do:** see that warning in the app (pick an
-   older backup, answer No).
+   it. `matchet flash --restore` put 105305 back. Seeing that warning in the app: **waived 2026-12-16
+   (user)**, not critical for 0.1.0 (its wording is pinned by tests).
 2. DFU from Matchet's Settings > Firmware update; then the DFU steps in flasher.py updated to say whether
    it's safe. **Passed 2026-12-16 (user):** asks first, white screen, Backup only read it, back to Home;
    and every DFU trip of the rerun above. flasher.py's DFU_STEPS already give it for Matchet's firmware.

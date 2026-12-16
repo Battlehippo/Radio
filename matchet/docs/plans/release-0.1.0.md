@@ -41,7 +41,7 @@ real NanoVNA-H (bench results in the README).
 
 ## Before tagging (next-phase.md 1c)
 
-- [ ] 1c item 1: see the "isn't your newest backup" warning in the app.
+- [x] 1c item 1: seeing the "isn't your newest backup" warning in the app waived (user, 2026-12-16).
 - [x] 1c item 3: Windows hand test waived (user, 2026-12-16): CI's build, window and self-test only.
 - [x] 1c item 5: bench table without the EFHW and balun rows (user, 2026-12-16): added after 0.1.0.
 - [x] firmware-commit.txt names the firmware on the test unit (a868e0f, fork CI green, flashed 2026-12-16).
