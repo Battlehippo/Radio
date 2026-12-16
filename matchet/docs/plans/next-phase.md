@@ -135,11 +135,20 @@ keeps only NanoVNA-D's 32 palette colors, and 23 of Matchet's 25 aren't among th
    then an older CI build); `matchet flash --restore` put 094155 back. While in DFU the window's status says
    "No NanoVNA found", while the tab finds it. Both fixed (Radio 2b33133: Restore says what a backup holds
    and asks; the tab's status expects DFU mode); the user checked the screens, nothing installed.
-   **Still to do:** one real install and restore through the tab with these fixes.
+   **Rerun 2026-12-16 10:53-10:55:** install of beta.24 and two restores through the tab, all written
+   correctly; the restores picked the oldest backups again ("the latest" at the top of the macOS dialog,
+   which sorts by name). Fixed (f3cd6ae): the confirmation says when a backup isn't the newest, and names
+   it. `matchet flash --restore` put 105305 back. **Still to do:** see that warning in the app (pick an
+   older backup, answer No).
 2. DFU from Matchet's Settings > Firmware update; then the DFU steps in flasher.py updated to say whether
-   it's safe.
+   it's safe. **Passed 2026-12-16 (user):** asks first, white screen, Backup only read it, back to Home;
+   and every DFU trip of the rerun above. flasher.py's DFU_STEPS already give it for Matchet's firmware.
 3. Windows hand test of the new beta (find, sweep, Firmware tab).
 4. NanoVNA-Saver against Matchet's firmware: connects and sweeps, or the README says it doesn't.
+   **Passed 2026-12-16 (user, macOS):** NanoVNA-Saver 0.7.3 (source of its v0.7.3 tag; no Mac build)
+   connected and swept 1.7-56 MHz with the 50 ohm load: Smith dot in the center. It names the unit
+   "NanoVNA" ("Board: NanoVNA" in info, as stock NanoVNA-D on this unit). Its Screenshot wasn't pressed:
+   it sends the raw `capture` that locks up the NanoVNA (upstream, see upstream-capture-hang.md).
 5. Phase 1a passes on the unit; phase 1b's table is filled in.
 
 ## Phase 2: UX by task, not by pixel
