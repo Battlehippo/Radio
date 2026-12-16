@@ -29,6 +29,7 @@ from matchet.plots import fault_svg, smith_key, smith_svg, swr_svg
 from matchet.presets import PRESETS
 from matchet.restricted import restricted_notice
 from matchet.scan import MAX_POINTS
+from matchet.glossary import TERMS
 from matchet.feedline import at_antenna, feedline_from
 from matchet.flasher import (DFU_STEPS, FLASH_SIZE, DfuError, FirmwareError, FlashError, Flasher, check_backup,
                              check_firmware, describe_backup, newer_backup, running_now,
@@ -150,6 +151,10 @@ class Api:
 
     def bands(self) -> list[str]:
         return list(BANDS)
+
+    def glossary(self) -> list[list[str]]:
+        """Each term and its plain meaning, [name, meaning], for the page's "Words used here" (glossary.py)."""
+        return [[t.name, t.meaning] for t in TERMS]
 
     def preset_groups(self) -> list[dict]:
         """The quick selections: each group's preset names, in presets.py's order. Ham splits at 30 MHz,

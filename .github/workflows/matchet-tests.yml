@@ -19,6 +19,21 @@ jobs:
         working-directory: matchet
     steps:
       - uses: actions/checkout@v7
+      # The handheld's source at the commit a release ships (firmware-commit.txt), for test_same_words.py:
+      # the two must say the same. Only its screens' folder; read-only, no credentials kept.
+      - name: Read the pinned firmware commit
+        id: pin
+        run: |
+          commit=$(grep -v '^#' firmware-commit.txt | tr -d '[:space:]')
+          [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::firmware-commit.txt needs a full commit hash"; exit 1; }
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          repository: jmringle/NanoVNA-D
+          ref: ${{ steps.pin.outputs.commit }}
+          path: nanovna-d
+          sparse-checkout: matchet/ui
+          persist-credentials: false
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
@@ -27,5 +42,7 @@ jobs:
       # Linux libraries WebKit needs.
       - run: playwright install --with-deps chromium webkit
       - run: pytest
+        env:
+          MATCHET_FIRMWARE_SRC: ${{ github.workspace }}/nanovna-d
       # --skip-editable: our own package isn't on PyPI; a stranger's "matchet" there mustn't be audited as ours.
       - run: pip-audit --skip-editable

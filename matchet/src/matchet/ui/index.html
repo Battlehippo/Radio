@@ -72,6 +72,8 @@
       <button id="open-sweep" type="button" disabled>Open file…</button>
       <button id="save-sweep" type="button" disabled>Save file…</button>
     </form>
+    <!-- The terms this tab shows, each explained; app.js fills them from Python (glossary.py, 2c). -->
+    <details class="words" data-terms="SWR|Impedance (R + jX)"><summary>Words used here</summary><dl></dl></details>
   </section>
   <section id="cable-panel" role="tabpanel" aria-labelledby="tab-cable" hidden>
     <!-- The cable check sweeps 1-200 MHz, outside the ham bands: only with no antenna on the cable.
@@ -97,6 +99,8 @@
       ham bands. Take the antenna off and leave the
       cable's far end open or shorted. Give the velocity factor to measure the length, or the length to measure the
       velocity factor.</p>
+    <!-- The terms this tab shows, each explained; app.js fills them from Python (glossary.py, 2c). -->
+    <details class="words" data-terms="Velocity factor|Return loss"><summary>Words used here</summary><dl></dl></details>
   </section>
   <section id="balun-panel" role="tabpanel" aria-labelledby="tab-balun" hidden>
     <!-- Both tests sweep 1.8-54 MHz, outside the ham bands: only with the antenna wire off.
@@ -126,17 +130,19 @@
     <!-- The common-mode wiring for a series-through (S21) choke measurement (K6JCA, 2020-07). -->
     <p id="choke-hint" class="hint" hidden>Tests how well a current balun (a choke) blocks current on the outside of
       the coax. Calibrate first on the Calibrate tab: HF wide, with Both ports ticked. Take the balun off the antenna
-      and the coax. Join its two input terminals (an SO-239's centre pin and shell) and wire them to PORT 1's centre pin;
-      join its two output terminals and wire them to PORT 2's centre pin; then connect the outer shells of PORT 1 and PORT 2
+      and the coax. Join its two input terminals (an SO-239's center pin and shell) and wire them to PORT 1's center pin;
+      join its two output terminals and wire them to PORT 2's center pin; then connect the outer shells of PORT 1 and PORT 2
       with a short wire. Keep every wire short. Sweeps 1.8 to 54 MHz, outside the ham bands. Never connect a radio
       to the NanoVNA: its ports take milliwatts.</p>
     <p id="loss-hint" class="hint" hidden>Measures how much signal is lost passing through. Calibrate first on the
       Calibrate tab: HF wide, with Both ports ticked. One item, direct: for a 1:1 balun, a cable or a filter. Its
-      input goes to PORT 1 and its output to PORT 2 (a balun's two output terminals to PORT 2's centre pin and shell, with
+      input goes to PORT 1 and its output to PORT 2 (a balun's two output terminals to PORT 2's center pin and shell, with
       short leads). Two transformers back to back: for a pair of identical transformers, such as two 49:1s. Join
       their high-impedance sides terminal to terminal with short wires, then one's coax side to PORT 1 and the other's
       to PORT 2. Sweeps 1.8 to 54 MHz, outside the ham bands. Never connect a radio to the NanoVNA: its ports take
       milliwatts.</p>
+    <!-- The terms this tab shows, each explained; app.js fills them from Python (glossary.py, 2c). -->
+    <details class="words" data-terms="Balun|Unun|Choke|SWR|Impedance (R + jX)"><summary>Words used here</summary><dl></dl></details>
   </section>
   <section id="calibrate-panel" role="tabpanel" aria-labelledby="tab-calibrate" hidden>
     <!-- Open, short, load over one band (app.js says which standard to attach). Changes only the

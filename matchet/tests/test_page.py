@@ -9,11 +9,14 @@ Playwright notes (compared with Robot Framework's Browser library):
 - add_init_script runs before the page's own scripts: here it plants the fake API.
 """
 
+import json
 import re
 from pathlib import Path
 
 import pytest
 from playwright.sync_api import Page, expect
+
+from matchet.glossary import TERMS
 
 PAGE = (Path(__file__).parents[1] / "src" / "matchet" / "ui" / "index.html").as_uri()
 
@@ -80,6 +83,7 @@ window.pywebview = {api: {}};
 setTimeout(() => {
   Object.assign(window.pywebview.api, {
     bands: async () => ["160m", "80m", "40m", "20m", "2m", "70cm"],
+    glossary: async () => window.__glossary,
     preset_groups: async () => [{group: "Ham HF", presets: ["160m", "80m", "40m", "20m"]}, {group: "Ham VHF/UHF", presets: ["2m", "70cm"]},
                                 {group: "Aircraft", presets: ["Airband", "ADS-B"]}],
     nanovna: async () => window.__nanovna,
@@ -153,6 +157,8 @@ setTimeout(() => {
   window.dispatchEvent(new CustomEvent("pywebviewready"));
 }, 50);
 """
+# The real glossary, as Python hands it to the page (glossary.py)
+FAKE_API += "window.__glossary = " + json.dumps([[t.name, t.meaning] for t in TERMS]) + ";\n"
 
 
 # WebKit draws a <select>'s insides with an inline style of its own, then reports its own CSP

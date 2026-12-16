@@ -10,6 +10,20 @@ Every number comes with a line explaining it, so over time you learn to read the
 
 *The name:* match + hatchet. You get a good match by trimming: sweep, cut a little, sweep again, and Matchet tells you how much to cut each time.
 
+## The words
+
+- **SWR:** Standing wave ratio: how well what's connected matches the 50-ohm coax. 1.0 is a perfect match; the higher it is, the more of the radio's power comes back.
+- **Return loss:** How far below the outgoing signal the echo is, in dB. Higher is better: SWR 2.0 is 9.5 dB, SWR 1.5 is 14 dB.
+- **Impedance (R + jX):** What an antenna, cable or part looks like to the radio, in ohms. R, the resistance, takes power (radiated, or turned into heat); X, the reactance, stores it and hands it back. A perfect match is 50 ohms with no X.
+- **Velocity factor:** How fast a signal travels along a cable compared with light in free space: about 0.66 in solid coax such as RG-58, 0.85 in LMR-400. It makes a cable electrically longer than it measures.
+- **S11:** The part of the NanoVNA's test signal that comes back into PORT 1, and its timing (phase). SWR, return loss and impedance are all worked out from it.
+- **S21:** The part of the test signal that leaves PORT 1 and arrives at PORT 2: what passes through something, such as a choke.
+- **Balun:** Balanced to unbalanced: joins coax (unbalanced) to a balanced antenna such as a dipole, sometimes changing the impedance too.
+- **Unun:** Unbalanced to unbalanced: a transformer that changes the impedance, such as the 49:1 that brings an end-fed half-wave's few thousand ohms down to about 50.
+- **Choke:** Also called a current balun: coax wound through ferrite, or coiled, so it blocks current flowing on the outside of the coax's shield. Without one, the coax can radiate and carry RF back to the radio.
+
+The app says the same: each tab has a folded **Words used here** with the terms it shows.
+
 ## Works with
 
 | NanoVNA | Works? |
