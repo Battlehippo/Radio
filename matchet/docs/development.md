@@ -61,7 +61,7 @@ MATCHET_WINDOW=1 .venv/bin/pytest tests/test_window.py       # the real pywebvie
 | `test_guards.py` | Tests get a temporary home folder and can't reach real USB |
 | `test_notices.py` | The packaged app's third-party license notices |
 | `test_hardware.py`, `test_hardware_dfu.py` | The real NanoVNA (opt-in) |
-| `test_hardware_screen.py` | The hardware check's screen helpers: capture decoding, its own command allowlist (capture, touch, release; never in the app's), on-screen whole-number taps (T1, T2) |
+| `test_hardware_screen.py` | The hardware check's screen helpers: `capture rle` decoding (PackBits rows, palette; plain `capture` refused, it locks the NanoVNA up), the simulator's screens seen through the same palette, its own command allowlist (capture rle, touch, release; never in the app's), on-screen whole-number taps (T1, T2) |
 | `test_hardware_screens.py` | Matchet's handheld screens on the unit against the simulator (opt-in) |
 
 GitHub Actions runs the tests on every push that touches this folder (`.github/workflows/matchet-tests.yml`, Python 3.12 and 3.15), then `pip-audit`. Gitleaks scans the whole repository for committed secrets.
