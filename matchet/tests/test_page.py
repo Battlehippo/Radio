@@ -135,8 +135,8 @@ setTimeout(() => {
       if (!window.__hold) return Promise.resolve(window.__chokeAnswer);
       return new Promise(resolve => { window.__release = () => resolve(window.__chokeAnswer); });
     },
-    loss: (noAntenna, connection) => {
-      window.__lossCalls.push([noAntenna, connection]);
+    loss: (noAntenna, connection, power) => {
+      window.__lossCalls.push([noAntenna, connection, power]);
       if (!window.__hold) return Promise.resolve(window.__lossAnswer);
       return new Promise(resolve => { window.__release = () => resolve(window.__lossAnswer); });
     },
@@ -1281,7 +1281,7 @@ def test_a_through_loss_test_sends_the_connection_and_shows_the_report(app: Page
     expect(app.locator("#report")).to_contain_text("Through loss, direct")
     expect(app.locator("#swr")).to_be_empty()
     expect(app.locator("#smith")).to_be_empty()
-    assert app.evaluate("window.__lossCalls") == [[True, sent]]
+    assert app.evaluate("window.__lossCalls") == [[True, sent, ""]]  # Radio power left empty: Python's 100 W
     assert app.evaluate("window.__chokeCalls") == [] and app.evaluate("window.__balunCalls") == []
     expect(panel.get_by_label("No antenna connected")).not_to_be_checked()
 
@@ -1293,7 +1293,7 @@ def test_the_through_loss_test_sends_the_boxs_real_state(app: Page):
     box.uncheck()
     app.evaluate('document.getElementById("balun-controls").requestSubmit()')
     expect(app.locator("#report")).not_to_be_empty()
-    assert app.evaluate("window.__lossCalls") == [[False, "direct"]]
+    assert app.evaluate("window.__lossCalls") == [[False, "direct", ""]]
 
 
 def test_connected_is_locked_while_a_through_loss_test_runs(app: Page):
@@ -1651,3 +1651,16 @@ def test_no_check_yourself_anywhere(app: Page):
     expect(app.locator("#report")).not_to_be_empty()
     expect(app.get_by_text("Check yourself")).to_have_count(0)
     expect(app.locator("#quiz, #quiz-on, #quiz-option")).to_have_count(0)
+
+
+def test_through_loss_sends_the_radios_power(app: Page):
+    panel = loss_mode(app)
+    expect(app.get_by_label("Radio power (W)")).to_be_visible()
+    app.get_by_label("Radio power (W)").fill("20")
+    panel.get_by_label("No antenna connected").check()
+    app.get_by_role("button", name="Test through loss").click()
+    expect(app.locator("#report")).to_contain_text("Through loss")
+    assert app.evaluate("window.__lossCalls") == [[True, "direct", "20"]]
+    app.get_by_label("What to test").select_option("Choke")
+    expect(app.get_by_label("Radio power (W)")).to_be_hidden()
+

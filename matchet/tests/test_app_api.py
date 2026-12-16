@@ -1421,3 +1421,19 @@ def test_calibration_unplugged_partway_says_its_unfinished_and_asks_for_that_ste
     error = api.calibrate("40m", "short")["error"]
     assert "disconnected" in error and "calibration is unfinished" in error
     assert api.calibrate("40m", "load") == {"ok": False, "error": "Measure the short next"}
+
+
+# --- through loss at the radio's power (user, 2026-12-16): typed text, 0 to 1500 W ---------------------
+# 1500 W PEP is the US amateur limit (47 CFR 97.313(b)), so more is a typo.
+
+def test_through_loss_uses_the_radios_power():
+    assert "At 20 W from the radio" in Api(connect=lambda port: loss_nano(3.0)).loss(True, "direct", "20")["report"]
+    assert "At 100 W from the radio" in Api(connect=lambda port: loss_nano(3.0)).loss(True, "direct", "")["report"]
+    assert "At 1500 W from the radio" in Api(connect=lambda port: loss_nano(3.0)).loss(True, "direct", " 1500 ")["report"]
+
+
+@pytest.mark.parametrize("power", ["0", "-5", "1501", "lots", "nan", "inf", "1e3x", "1_000", 20])  # None: not given, 100 W
+def test_a_bad_radio_power_is_explained_and_never_connects(power):
+    answer = Api(connect=lambda port: pytest.fail("never connects")).loss(True, "direct", power)
+    assert answer["ok"] is False and "Radio power" in answer["error"]
+

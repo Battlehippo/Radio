@@ -45,7 +45,8 @@ PAGE = Path(__file__).parent / "ui" / "index.html"
 # The cable tab's labels, so errors name the field to fix (index.html must match).
 _FIELDS = {"no_antenna": "tick No antenna connected", "vf": "Velocity factor", "length": "Length",
            "max_length": "Longest cable", "ratio": "Ratio", "resistor": "Resistor", "antenna_length": "Antenna length",
-           "antenna": "Antenna type", "main_band": "Main band", "calibrated": "NanoVNA calibrated for"}
+           "antenna": "Antenna type", "main_band": "Main band", "calibrated": "NanoVNA calibrated for",
+           "power": "Radio power"}
 # The Calibrate tab's choice for the transformer test's range (index.html must match): 1.8 to 54 MHz,
 # the same 101 points, so the test sweeps exactly the calibrated frequencies.
 WIDE = "wide"
@@ -562,13 +563,13 @@ class Api:
             return {"report": measured.report}
         return self._one_at_a_time(measure)
 
-    def loss(self, no_antenna, connection) -> dict:
+    def loss(self, no_antenna, connection, power="") -> dict:
         """Test through loss: one item ("direct") or two identical transformers ("back-to-back")
-        between PORT 1 and PORT 2 (a wide sweep: only when no_antenna is exactly true); answers
-        {"ok": True, report} or {"ok": False, error}."""
+        between PORT 1 and PORT 2 (a wide sweep: only when no_antenna is exactly true), with the radio's
+        power as typed ("": 100 W) for the watts lost; answers {"ok": True, report} or {"ok": False, error}."""
         def measure():
             measured = measure_loss(no_antenna, connection, self._connect, names=_FIELDS,
-                                    calibrated=self._calibrated_band == WIDE and self._calibrated_both)
+                                    calibrated=self._calibrated_band == WIDE and self._calibrated_both, power=power)
             return {"report": measured.report}
         return self._one_at_a_time(measure)
 
