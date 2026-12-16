@@ -57,6 +57,11 @@ measured value with the date.
 
 #### Results
 
+**Load recheck on the new HF calibration (with thru), 2026-12-16.** Worst SWR 1.00034 (35.4 MHz) over
+1.7-56 MHz, as good as the one-port calibration's (1.0002-1.0004); `MATCHET_LOAD=1` passes 3 of 3. It first
+failed (SWR 1.036 at 136.7 MHz): the load and thru tests swept the unit's current range, and the cable check
+had left that at 1-136.7 MHz, past the calibration. Both now sweep the HF slot's range (BENCH_RANGE).
+
 **Coax, 2026-12-16.** 50 ft of RG-316 (the user's length, connector to connector), far end open, on PORT 1;
 the HF calibration with thru (1.7-56 MHz). RG-316 added to the handheld for this (fork 9a9b7b7, VF 0.69).
 App (`matchet cable --vf 0.69 --max-length 100ft`, 1-136.7 MHz): 49.1 ft (14.97 m), open; given 50 ft it
