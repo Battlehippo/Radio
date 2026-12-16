@@ -37,7 +37,7 @@ STYLE = """
   .swr, .trace { fill: none; stroke: #1f4fa3; stroke-width: 2; }
   .swr-antenna { fill: none; stroke: #1f4fa3; stroke-width: 2; stroke-dasharray: 6 4; }
   .best, .echo { fill: #c62828; }
-  .edge, .r-50, .axis { fill: none; stroke: #999; }
+  .edge, .r-50, .axis { fill: none; stroke: #888; }  /* 3.5:1 on white (WCAG 1.4.11); #999 was 2.85:1 */
   .note { fill: #2e7d32; }
   .target { stroke: #666; stroke-dasharray: 2 3; }
   .target-label { fill: #666; }
@@ -106,7 +106,9 @@ def swr_svg(readings: list[Reading], band: str, standalone: bool = True, target_
     what = "SWR (MHz), ham bands shaded" if ham_bands else "SWR across the band (MHz)"
     # Hung from its top: lettering the window enlarges grows down toward the plot, not off the top.
     parts.append(f'<text x="{LEFT}" y="4" dominant-baseline="hanging">{escape(band)}: {what}</text>')
-    return _svg(W, H + (KEY_LINE if antenna_end else 0), parts, standalone)
+    low = readings[best]
+    said = f"{band}: SWR from {_mhz(start)} to {_mhz(stop)} MHz, lowest {_swr_words(low.swr)} at {_mhz(low.hz)} MHz"
+    return _svg(W, H + (KEY_LINE if antenna_end else 0), parts, standalone, said)
 
 
 ECHO_FLOOR_DB = -60  # the bottom of the echo plot
@@ -133,7 +135,9 @@ def fault_svg(r: Reflections, standalone: bool = True) -> str:
     for echo in r.echoes:
         parts.append(f'<circle class="echo" cx="{x(echo.distance_m):.2f}" cy="{y(echo.level_db):.2f}" r="4"/>')
     parts.append(f'<text x="{LEFT}" y="{TOP - 10}">Echoes along the cable (m), dB</text>')
-    return _svg(W, H, parts, standalone)
+    n = len(r.echoes)
+    found = "no echoes" if n == 0 else "1 echo, listed in the report" if n == 1 else f"{n} echoes, listed in the report"
+    return _svg(W, H, parts, standalone, f"Echoes along the cable, 0 to {far:g} m: {found}")
 
 
 ANTENNA_KEY = ("Center: a perfect match. Red dot: best match.",
@@ -166,10 +170,13 @@ def smith_svg(readings: list[Reading], standalone: bool = True, cable: bool = Fa
         f'<text x="{CX}" y="5" dominant-baseline="hanging" text-anchor="middle">+jX (inductive)</text>',
         f'<text x="{CX}" y="{CY + R + JX_LINE}" text-anchor="middle">-jX (capacitive)</text>',
     ]
+    span = f"{_mhz(readings[0].hz)} to {_mhz(readings[-1].hz)} MHz"
+    said = (f"Smith chart of the cable, {span}" if cable else
+            f"Smith chart, {span}: best match SWR {_swr_words(readings[best].swr)} at {_mhz(readings[best].hz)} MHz")
     if not standalone:  # the window shows the key as a caption under the chart (smith_key), so it wraps
-        return _svg(SIZE, SIZE + JX_LINE + 4, parts, standalone)
+        return _svg(SIZE, SIZE + JX_LINE + 4, parts, standalone, said)
     parts += [f'<text x="10" y="{SIZE + JX_LINE + 18 * (i + 1)}">{line}</text>' for i, line in enumerate(smith_key(cable))]
-    return _svg(SIZE, SIZE + KEY, parts, standalone)
+    return _svg(SIZE, SIZE + KEY, parts, standalone, said)
 
 
 def smith_key(cable: bool = False) -> list[str]:
@@ -194,11 +201,21 @@ def _polyline(cls: str, pts: list[tuple[float, float]]) -> str:
     return f'<polyline class="{cls}" points="{" ".join(f"{x:.4f},{y:.4f}" for x, y in pts)}"/>'
 
 
-def _svg(width: int, height: int, parts: list[str], standalone: bool) -> str:
+def _svg(width: int, height: int, parts: list[str], standalone: bool, said: str) -> str:
+    """`said`: the chart's answer in words, its <title>: a screen reader reads that for the whole picture
+    (role="img"), not each line and label (next-phase.md 2d item 2)."""
     body = "\n  ".join(parts)
     own_colors = f'  <style>{STYLE}</style>\n  <rect width="100%" height="100%" fill="#fff"/>\n' if standalone else ""
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}">\n'
-            f'{own_colors}  {body}\n</svg>\n')
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" role="img" viewBox="0 0 {width} {height}" width="{width}" '
+            f'height="{height}">\n  <title>{escape(said)}</title>\n{own_colors}  {body}\n</svg>\n')
+
+
+def _mhz(hz: float) -> str:
+    return f"{hz / 1e6:.3f}"
+
+
+def _swr_words(swr: float) -> str:
+    return f"{swr:.1f}" if math.isfinite(swr) else "off the scale"
 
 
 def _need_two(readings: list[Reading]) -> None:

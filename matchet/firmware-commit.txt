@@ -1,3 +1,3 @@
 # The jmringle/NanoVNA-D commit each Matchet release builds its firmware from (docs/plans/web-flasher.md).
 # Change it to ship newer firmware; the release checks it's a full 40-character commit hash.
-8a8b6826efb03527157b657347ee04da54ab077d
+a868e0ffe28bd0517710f2df0929d9c460f273f6

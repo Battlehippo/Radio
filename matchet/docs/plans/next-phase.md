@@ -192,6 +192,16 @@ First step: check what of this the app already does (not checked yet).
 2. Charts have a text alternative (the headline and the band table already say it; the SVGs get a title).
 3. SWR colors checked for colorblindness and contrast (WCAG AA, as the 3:1 amber was).
 
+Done 2026-12-16 (tests/test_page_a11y.py, test_plots.py, test_contrast.py):
+1. Tab reaches every control on every tab with a focus outline, in Chromium (Windows' window) and WebKit with
+   Option-Tab (macOS's own rule: plain Tab moves between text fields only, unless System Settings > Keyboard
+   > Keyboard navigation is on). Already true; now pinned (two mutations go red).
+2. Each chart is one picture (role="img") whose <title> says its answer: "40m: SWR from 7.000 to 7.300 MHz,
+   lowest 1.0 at 7.150 MHz"; the Smith and echo charts likewise.
+3. WCAG 2.2 contrast in light, dark and the saved plots: text 4.5:1, lines and dots 3:1. Only the saved
+   plots' Smith circles failed (#999, 2.85:1; now #888, 3.5:1). Color is never the only cue: labeled lines,
+   one dot, and the report writes the 2:1 and 3:1 ranges the shading shows.
+
 ## Phase 3: features
 
 **(user)** Pick when phase 2 is done:
