@@ -355,7 +355,7 @@ phase gives the delay, so the length at a known velocity factor; where it starts
 2. **Setup, knob style** like the transformer's: the coax and the longest cable expected (25, 50, 100,
    200 ft). The coax list with datasheet velocity factors (read 2026-12-14): RG-58 and RG-213 0.66 (solid
    polyethylene, 1/sqrt(2.25)); RG-8X Belden 9258 0.82 (Belden's sheets; other brands' RG-8X can be near
-   0.78); LMR-240 0.84 and LMR-400 0.85 (Times Microwave sheets; some copies say 0.83 and 0.84). The screen
+   0.78); LMR-240 0.84 and LMR-400 0.85 (Times Microwave sheets; some copies say 0.83 and 0.84). RG-316 0.69 added last (user, 2026-12-16; solid PTFE, 1/sqrt(2.1), the app's value). The screen
    says to take the antenna off and leave the far end open or shorted; no restricted-band lines (as the
    transformer's). Nothing sweeps before Start; Back on the result pauses sweeping.
 3. **The sweep, as the app's sweep_for:** 1 MHz up, 101 points, the step 0.8 x VF x c / (4 x longest), the

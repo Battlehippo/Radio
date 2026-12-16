@@ -50,12 +50,20 @@ measured value with the date.
 | 50 ohm load | SWR under 1.02 (was 1.1) | calibration applies; **done 2026-12-16**, below |
 | Open, short | each read as itself; swapped standards caught | cal wizard wrong-part detection |
 | Kit thru (PORT 1 to PORT 2) | loss within 0.1 dB (user) | THRU step, through loss direct; **done 2026-12-16**, below |
-| Coax of known length | length within 2% **(my call)** with the right VF | cable check, distance to fault |
+| Coax of known length | length within 2% **(my call)** with the right VF | cable check, distance to fault; **done 2026-12-16** (RG-316), below |
 | Two identical transformers back to back | the app's and the handheld's loss agree within 0.1 dB | Loss back to back |
 | Resistor on a transformer | rated as the app rates it | Test transformer |
 | EFHW on 40 m | the flat SWR seen before | antenna sweep, 2:1 bandwidth |
 
 #### Results
+
+**Coax, 2026-12-16.** 50 ft of RG-316 (the user's length, connector to connector), far end open, on PORT 1;
+the HF calibration with thru (1.7-56 MHz). RG-316 added to the handheld for this (fork 0892db7, VF 0.69).
+App (`matchet cable --vf 0.69 --max-length 100ft`, 1-136.7 MHz): 49.1 ft (14.97 m), open; given 50 ft it
+works out VF 0.70; one-way loss 0.96 / 1.32 / 1.93 / 2.51 dB at 7 / 14 / 28 / 50 MHz; one echo, the far end.
+Handheld (Cable check, RG-316, longest 100 ft): 49.1 ft, 14.97 m, open; loss 0.95 / 1.31 / 1.93 / 2.50 dB.
+Pass: 1.8% short, inside 2% but near it. Likely why, unchecked: RG-316 sheets often say 0.695, and the
+sweep runs past the calibration's 56 MHz (the NanoVNA reuses its top-end correction there).
 
 **Thru, 2026-12-16.** New HF calibration from the handheld wizard, all four steps (open, short, load, thru
 cable PORT 1 to PORT 2), saved to slot 1 (1.7-56 MHz, 101 points; it replaced slot 1's one-port calibration;
