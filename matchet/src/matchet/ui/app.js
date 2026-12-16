@@ -48,6 +48,7 @@ function ready() {
     calFor.value = "";
     $("cal-band").value = "";
     showQuickSelections();
+    showWords();
     $("sweep").disabled = false;  // only now can a sweep reach Python
     firmwareReady();
     $("open-sweep").disabled = false;
@@ -65,6 +66,19 @@ function ready() {
   });
   checkConnection();
   setInterval(checkConnection, CHECK_EVERY_MS);
+}
+
+// Each tab's "Words used here": the terms it names in data-terms, with Python's meanings. Text, never markup.
+async function showWords() {
+  const meanings = new Map(await window.pywebview.api.glossary());
+  for (const box of document.querySelectorAll(".words")) {
+    box.querySelector("dl").replaceChildren(...box.dataset.terms.split("|").flatMap((name) => {
+      const term = document.createElement("dt"), meaning = document.createElement("dd");
+      term.textContent = name;
+      meaning.textContent = meanings.get(name) || "";
+      return [term, meaning];
+    }));
+  }
 }
 
 // One fieldset of buttons per preset group. Names go in as text, never markup.

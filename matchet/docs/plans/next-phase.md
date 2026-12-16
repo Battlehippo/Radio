@@ -209,6 +209,13 @@ typical 100 W (no source gives a limit in dB). 2b done.
 **Check yourself removed (user, 2026-12-16):** the questions under each result, their setting and their
 module. Old settings files with "quiz" and "quiz_open" still load; the keys drop at the next save.
 
+**Done 2026-12-16:** (1) glossary.py holds each term's plain meaning; the README's "The words" (near the
+top, before the terms are used in detail) and each tab's folded "Words used here" (filled from Python) say it
+word for word; a page test, with the real reports, checks every term a tab shows is in its box (mutation
+checked). (2) test_same_words.py reads the handheld's C source (in CI the fork at firmware-commit.txt) and
+checks the choke's limits and words and Shorten/Lengthen match; a changed copy goes red, and CI fails
+rather than skips without it.
+
 1. Each jargon term (SWR, return loss, impedance, R + jX, velocity factor, S11, S21, balun, choke) gets a
    plain definition the first time it shows on a page, in the app and the README.
 2. **Same words on both:** a test compares the handheld's strings (shared with the app where both show

@@ -177,3 +177,9 @@ svg .note-3 { fill: var(--tuner); }
   #layout { grid-template-columns: minmax(0, 1fr); }
   #layout > #nanovna-screen { grid-column: auto; }
 }
+/* Each tab's "Words used here" (2c): folded, quiet, under the tab's controls */
+.words { margin: 0.75rem 0 0; font-size: 0.9rem; color: var(--muted); }
+.words summary { cursor: pointer; }
+.words dl { margin: 0.4rem 0 0; max-width: 60em; }
+.words dt { font-weight: 600; color: var(--ink); margin-top: 0.4rem; }
+.words dd { margin: 0.1rem 0 0 1rem; }

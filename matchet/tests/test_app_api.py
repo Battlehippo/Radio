@@ -243,7 +243,7 @@ def test_the_page_can_only_reach_public_methods():
     # connection and lock private so the page can't reach them.
     public = {name for name in vars(Api(connect=None)) if not name.startswith("_")}
     assert public == set()
-    assert {name for name in dir(Api) if not name.startswith("_")} == {"bands", "cable", "calibrate", "choke", "firmware_backup", "firmware_choose", "firmware_info", "firmware_install", "firmware_restore", "firmware_restore_last", "firmware_step", "forget_ports", "loss", "move_marker", "nanovna", "open_sweep", "preset_groups", "save_sweep", "set_traces",
+    assert {name for name in dir(Api) if not name.startswith("_")} == {"bands", "cable", "calibrate", "choke", "firmware_backup", "firmware_choose", "firmware_info", "firmware_install", "firmware_restore", "firmware_restore_last", "firmware_step", "forget_ports", "glossary", "loss", "move_marker", "nanovna", "open_sweep", "preset_groups", "save_sweep", "set_traces",
                                                                          "serial_ports", "set_detail", "set_nanovna_view", "settings", "stop_bands", "sweep", "sweep_bands",
                                                                          "transformer", "use_port"}
 

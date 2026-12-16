@@ -52,6 +52,9 @@ MATCHET_WINDOW=1 .venv/bin/pytest tests/test_window.py       # the real pywebvie
 | `test_cli.py` | The command end to end with a fake NanoVNA |
 | `test_app_api.py` | Everything the page can call: input checks, one sweep at a time, the gates, calibration order, the port picker, the only-our-page check (T5, T7) |
 | `test_page.py` | The page in Chromium and WebKit with a fake bridge: every tab, Live, locks, errors, text-not-markup, no CSP errors (T8) |
+| `test_page_a11y.py`, `test_contrast.py` | Keyboard: Tab reaches every control with a focus outline; WCAG 2.2 contrast of the charts' colors |
+| `test_glossary.py`, `test_page_words.py` | The words (glossary.py): the README's word for word, and every term a tab shows explained in its Words used here, with the real reports |
+| `test_same_words.py` | The handheld (the fork's C source, at the pinned commit in CI) rates and words the choke and the trim as the app does |
 | `test_window.py` | The real window's self-test, the navigation guard and quitting (T7, T8) |
 | `test_presets.py`, `test_restricted.py`, `test_firmware_tables.py` | Band presets, the 47 CFR 15.205(a) notice (never a refusal), and the firmware's tables generated from the same data |
 | `test_antenna_type.py`, `test_multiband.py`, `test_calibration_range.py` | Antenna-type advice, several bands in one run, what the NanoVNA is calibrated for |
