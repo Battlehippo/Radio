@@ -128,13 +128,31 @@ def describe_backup(data: bytes, name: str) -> str:
     if built := _BUILT.search(program):
         month, day, year, time_of_day = (part.decode("ascii") for part in built.groups())
         firmware += f", built {month} {int(day)} {year} {time_of_day}"
-    saved = ""
-    if when := _SAVED.fullmatch(name):
-        year, month, day, hour, minute = when.groups()
-        if 1 <= int(month) <= 12:
-            saved = f", saved {_MONTHS[int(month) - 1]} {int(day)} {year} at {hour}:{minute},"
+    saved = f", saved {saved_on(name)}," if saved_on(name) else ""
     return (f"This backup{saved} holds {firmware}. Its calibrations and settings replace the ones on the "
             "NanoVNA now, which is backed up first.")
+
+
+def saved_on(name: str) -> str:
+    """When a backup was saved, from its name ("Dec 16 2026 at 10:54"), or "" for a name not the flasher's."""
+    when = _SAVED.fullmatch(name)
+    if not when or not 1 <= int(when[2]) <= 12:
+        return ""
+    year, month, day, hour, minute = when.groups()
+    return f"{_MONTHS[int(month) - 1]} {int(day)} {year} at {hour}:{minute}"
+
+
+def newer_backup(name: str, folder) -> str | None:
+    """The newest backup in `folder` by the time in its name, if it's newer than `name`'s; else None.
+    (The macOS dialog sorts by name, so the oldest is at the top, where the newest is looked for.)"""
+    if not saved_on(name):
+        return None
+    try:
+        names = [p.name for p in Path(folder).iterdir() if saved_on(p.name)]
+    except OSError:
+        return None
+    newest = max(names, default=name)  # the names hold the time, year first: the largest is the newest
+    return newest if newest > name else None
 
 
 class Flasher:

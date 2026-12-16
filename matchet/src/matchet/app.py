@@ -32,7 +32,8 @@ from matchet.restricted import restricted_notice
 from matchet.scan import MAX_POINTS
 from matchet.feedline import at_antenna, feedline_from
 from matchet.flasher import (DFU_STEPS, FLASH_SIZE, DfuError, FirmwareError, FlashError, Flasher, check_backup,
-                             check_firmware, describe_backup, running_now)
+                             check_firmware, describe_backup, newer_backup, running_now,
+                             saved_on)
 from matchet.match import match_lines
 from matchet.report import through_coax as through_coax_lines
 from matchet.stock_screen import check_traces, stock_screen
@@ -392,7 +393,10 @@ class Api:
                 return {"restored": None}
             path = Path(path)
             self._is_backup(path)
-            if not self._confirm("Restore this backup?", describe_backup(check_backup(path), path.name)):
+            message = describe_backup(check_backup(path), path.name)
+            if newest := newer_backup(path.name, self._backups):
+                message = f"This isn't your newest backup. The newest is {newest}, saved {saved_on(newest)}. " + message
+            if not self._confirm("Restore this backup?", message):
                 return {"restored": None}  # nothing written, the NanoVNA never opened
             return self._restore(flasher, path)
         return self._flashing(restore)
