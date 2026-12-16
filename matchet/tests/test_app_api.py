@@ -50,6 +50,31 @@ def test_a_sweep_returns_the_report_and_both_plots():
     assert answer["swr_svg"].startswith("<svg") and answer["smith_svg"].startswith("<svg")
 
 
+def test_an_unknown_calibration_comes_out_of_the_report_as_a_warning():
+    # Review 2026-12-16: it was buried mid-report, and it's the likeliest reason the numbers are off
+    answer = Api(connect=lambda port: good_40m()).sweep("40m", "", 101)
+    assert answer["calibration"] == {
+        "band": "40m",
+        "text": "Calibration unknown: these numbers may be off.\n"
+                "  The NanoVNA doesn't report what it's calibrated for. Outside its calibrated range the NanoVNA "
+                "corrects every reading with the numbers from the range's nearest edge, so they can be well off.\n"}
+    assert "Calibration" not in answer["report"]
+
+
+def test_a_calibration_for_another_band_comes_out_as_a_warning():
+    answer = Api(connect=lambda port: good_40m()).sweep("40m", "", 101, calibrated_for="20m")
+    assert answer["calibration"]["band"] == "40m"
+    assert answer["calibration"]["text"].startswith(
+        "Not calibrated here: the NanoVNA is calibrated for 20m (14.000-14.350 MHz). Recalibrate for 40m before "
+        "trusting these numbers.\n  Outside")
+    assert "calibrated" not in answer["report"]
+
+
+def test_a_calibration_covering_the_band_has_no_warning():
+    answer = Api(connect=lambda port: good_40m()).sweep("40m", "", 101, calibrated_for="40m")
+    assert answer["calibration"] is None
+
+
 def test_the_plots_have_no_inline_styles_for_the_window():
     # The window's Content Security Policy blocks inline styles; its stylesheet colors the plots.
     answer = Api(connect=lambda port: good_40m()).sweep("40m", "", 101)
@@ -681,23 +706,25 @@ def calibrated_then_swept(steps):
     for step in steps:
         assert api.calibrate("40m", step)["ok"] is True
     nano[0] = lambda port: good_40m()
-    return api.sweep("40m", "", 101)["report"]
+    return api.sweep("40m", "", 101)["calibration"]["text"]
 
 
 def test_with_no_calibration_named_the_report_says_its_unknown():
-    assert "Calibration: unknown" in calibrated_then_swept([])
+    assert calibrated_then_swept([]).startswith("Calibration unknown")
 
 
 def test_python_doesnt_guess_from_its_own_calibration():
     # The page's "NanoVNA calibrated for" list is the only source (docs/plans/calibration-range.md); the
     # page sets it when a calibration finishes and clears it when one starts.
-    assert "Calibration: unknown" in calibrated_then_swept(["open", "short", "load"])
+    assert calibrated_then_swept(["open", "short", "load"]).startswith("Calibration unknown")
 
 
 def test_the_calibration_named_by_the_page_is_used():
     api = Api(connect=lambda port: good_40m())
-    assert "alibrat" not in api.sweep("40m", "", 101, "", "", "", "40m")["report"]
-    assert "Not calibrated here: the NanoVNA is calibrated for 2m" in api.sweep("40m", "", 101, "", "", "", "2m")["report"]
+    covered = api.sweep("40m", "", 101, "", "", "", "40m")
+    assert "alibrat" not in covered["report"] and covered["calibration"] is None
+    elsewhere = api.sweep("40m", "", 101, "", "", "", "2m")
+    assert elsewhere["calibration"]["text"].startswith("Not calibrated here: the NanoVNA is calibrated for 2m")
 
 
 @pytest.mark.parametrize("value", ["41m", 7, ["40m"]])

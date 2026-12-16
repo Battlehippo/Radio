@@ -150,6 +150,33 @@ def _cal_label(calibration: str) -> str:
     return f"{'HF wide' if calibration == WIDE else calibration} ({_mhz(low)}-{_mhz(high)} MHz)"
 
 
+_WARNINGS = ("Not calibrated here:", "Calibration: unknown.")
+
+
+def calibration_warning(band: str, cal_for: str | None) -> str | None:
+    """The window's warning above a band's result when its calibration doesn't cover the band, else None.
+    (Review 2026-12-16: mid-report it was missed, and it's the likeliest reason the numbers are off.)"""
+    if covers(cal_for, band):
+        return None
+    if cal_for is None:
+        return f"Calibration unknown: these numbers may be off.\n  The NanoVNA doesn't report what it's calibrated for. {_EDGE}\n"
+    return (f"Not calibrated here: the NanoVNA is calibrated for {_cal_label(cal_for)}. Recalibrate for {band} "
+            f"before trusting these numbers.\n  {_EDGE}\n")
+
+
+def without_calibration_warning(tune: str) -> str:
+    """The Tune section less its calibration warning (and that warning's explaining lines): the window shows
+    calibration_warning() above the result instead."""
+    kept, skipping = [], False
+    for line in tune.split("\n"):
+        if line.startswith(_WARNINGS) or (skipping and line.startswith("  ")):
+            skipping = True
+            continue
+        skipping = False
+        kept.append(line)
+    return "\n".join(kept)
+
+
 def _text(lines: list[str]) -> str:
     return "\n".join(lines) + "\n"
 

@@ -35,6 +35,7 @@ from matchet.flasher import (DFU_STEPS, FLASH_SIZE, DfuError, FirmwareError, Fla
                              check_firmware, describe_backup, newer_backup, running_now,
                              saved_on)
 from matchet.match import match_lines
+from matchet.report import calibration_warning, without_calibration_warning
 from matchet.report import through_coax as through_coax_lines
 from matchet.stock_screen import check_traces, stock_screen
 from matchet.touchstone import MAX_BYTES, read_s1p, write_s1p
@@ -232,7 +233,7 @@ class Api:
                                     antenna_length=antenna_length, names=_FIELDS,
                                     antenna_type=antenna_type, main_band=main_band,
                                     with_s21=nanovna_view is True)
-            return {**self._band_answer(measured, line, band_range(band)), **self._view(measured)}
+            return {**self._band_answer(measured, line, band_range(band), calibrated_for or None), **self._view(measured)}
         return self._one_at_a_time(measure)
 
     def _coax_line(self, through_coax):
@@ -244,11 +245,14 @@ class Api:
                              "on the Cable tool")
         return feedline_from(self._coax)  # its error says why this check can't be used
 
-    def _band_answer(self, measured, line, span: tuple[int, int]) -> dict:
-        """A band sweep's (or opened file's) answer, less the NanoVNA view; `span` for the restricted-band notice."""
+    def _band_answer(self, measured, line, span: tuple[int, int], calibrated_for=None, swept=True) -> dict:
+        """A band sweep's (or opened file's) answer, less the NanoVNA view; `span` for the restricted-band notice.
+        `calibration` is the warning shown above the result when the calibration doesn't cover the band (a file
+        has none: it can't say how it was calibrated)."""
         band = measured.band
         self._last_band = (band, measured.readings)
-        report, antenna = measured.tune, None
+        warning = calibration_warning(band, calibrated_for) if swept else None
+        report, antenna = without_calibration_warning(measured.tune), None
         if line is not None:
             antenna, beyond = at_antenna(line, measured.readings)
             report += "\n" + "\n".join(through_coax_lines(line, measured.readings, antenna, beyond,
@@ -262,7 +266,8 @@ class Api:
                                    antenna_end=antenna),
                 "smith_svg": smith_svg(measured.readings, standalone=False),
                 "quiz": _quiz(antenna_questions(measured.summary)),
-                "notice": restricted_notice(*span), "can_save": True}  # Save sweep now has something
+                "notice": restricted_notice(*span), "can_save": True,  # Save sweep now has something
+                "calibration": warning and {"band": band, "text": warning}}
 
     def save_sweep(self) -> dict:
         """Save the last band sweep (or opened file) as a .s1p file where the person chooses:
@@ -313,7 +318,7 @@ class Api:
                                  main_band=main_band)
             self._last_sweep = None  # the NanoVNA view's last screen isn't this
             span = (measured.readings[0].hz, measured.readings[-1].hz)
-            return {**self._band_answer(measured, line, span), "opened": _cut_name(path.name)}
+            return {**self._band_answer(measured, line, span, swept=False), "opened": _cut_name(path.name)}
         return self._one_at_a_time(open_)
 
     # --- The Firmware tab (docs/plans/firmware-and-flasher.md, "The app's Firmware tab") ---

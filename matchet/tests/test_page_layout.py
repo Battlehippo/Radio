@@ -112,6 +112,42 @@ def test_the_form_lines_up_in_two_columns(page: Page):
     assert select["width"] < column["width"] - 140, "a drop-down is as wide as its choices, not the column"
 
 
+def test_the_sweep_options_come_before_the_band_buttons_that_use_them(page: Page):
+    # Review 2026-12-16: a band button sweeps at once, so its options are set first, above it
+    opened(page, DEFAULT)
+    top = lambda sel: page.locator(sel).first.bounding_box()["y"]
+    bottom = lambda sel: top(sel) + page.locator(sel).first.bounding_box()["height"]
+    for option in ("#target", "#antenna-length", "#antenna-type", "#calibrated-for"):
+        assert bottom(option) <= top("#quick"), f"{option} is above the band buttons"
+    assert bottom("#quick") <= top("#sweep"), "Sweep (again) is below them"
+
+
+FITS = """e => { const style = getComputedStyle(e), c = document.createElement("canvas").getContext("2d");
+  c.font = `${style.fontSize} ${style.fontFamily}`;
+  const room = e.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  return c.measureText(e.placeholder).width <= room; }"""
+
+
+@pytest.mark.parametrize("tab", ["Antenna", "Cable", "Balun"])
+def test_no_hint_in_a_field_is_cut_off(page: Page, tab):
+    # Review 2026-12-16: "e.g. 66ft or 20.1 r"
+    opened(page, DEFAULT)
+    page.get_by_role("tab", name=tab).click()
+    for field in page.locator("[role=tabpanel]:not([hidden]) input[placeholder]").all():
+        if field.is_visible():
+            assert field.evaluate(FITS), f"{field.get_attribute('id')}'s hint fits"
+
+
+def test_stacked_charts_line_up_on_one_center(page: Page):
+    # Review 2026-12-16: the Smith chart, kept small, sat to the left under the full-width SWR chart
+    real = Api(connect=lambda port: good_40m()).sweep("40m", "", 101)
+    opened(page, DEFAULT, "window.__answer = " + json.dumps(real) + ";")
+    page.get_by_role("button", name="40m", exact=True).first.click()
+    swr, smith = (page.locator(sel).bounding_box() for sel in ("#swr", "#smith"))
+    assert smith["y"] >= swr["y"] + swr["height"], "stacked at the default window"
+    assert abs((swr["x"] + swr["width"] / 2) - (smith["x"] + smith["width"] / 2)) <= 2
+
+
 def test_the_band_groups_have_no_groove_border(page: Page):
     opened(page, DEFAULT)
     group = page.locator("#quick fieldset").first

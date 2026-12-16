@@ -132,6 +132,7 @@ function showConnection() {
   const expected = onFirmware && !lastConnection.connected;
   $("connection").textContent = expected ? DFU_EXPECTED : lastConnection.text;
   $("connection").className = lastConnection.connected ? "connected" : expected ? "" : "missing";
+  showStart();
 }
 
 async function checkConnection() {
@@ -280,6 +281,10 @@ function show(answer) {
   if (answer.ok && answer.band) chooseBand(answer.band);  // the band actually swept
   if (answer.ok && answer.can_save === true) $("save-sweep").disabled = !(haveSweep = true);
   showLines($("report"), answer.ok ? answer.report : "", true);  // Python says whether the band is calibrated
+  // One band's result is prose: the body font reads better. Several bands, a cable and a balun have tables.
+  $("report").classList.toggle("prose", Boolean(answer.ok && answer.band));
+  showCalibrationWarning(answer.ok ? answer.calibration : null);
+  showStart();
   showLines($("detail-text"), answer.ok ? answer.detail || "" : "");  // only a band sweep has detail
   $("detail").hidden = !(answer.ok && answer.detail);
   lastQuiz = answer.ok && Array.isArray(answer.quiz) ? answer.quiz : [];
@@ -288,6 +293,34 @@ function show(answer) {
   $("swr").innerHTML = answer.ok ? answer.swr_svg || "" : "";  // a cable has no SWR plot
   $("smith").innerHTML = answer.ok ? answer.smith_svg || "" : "";  // a transformer has no Smith chart
 }
+
+// Before the first sweep on the Antenna tab, what to do (review 2026-12-16: the column was empty).
+function showStart() {
+  const antenna = $("tab-antenna").getAttribute("aria-selected") === "true";
+  $("start").hidden = !(antenna && !$("report").textContent && !$("error").textContent);
+  $("start-text").textContent = lastConnection && !lastConnection.connected
+    ? "Plug the NanoVNA in by USB and switch it on. Then put the antenna's coax on PORT 1 and pick its band."
+    : "Put the antenna's coax on PORT 1, then pick its band. For the most accurate numbers, calibrate for that " +
+      "band first (Calibrate tab), and say so in NanoVNA calibrated for.";
+}
+
+// Above the result when the calibration doesn't cover the band (review 2026-12-16: mid-report it was missed).
+function showCalibrationWarning(warning) {
+  const shown = Boolean(warning && typeof warning.text === "string" && typeof warning.band === "string");
+  $("cal-warning").hidden = !shown;
+  showLines($("cal-warning-text"), shown ? warning.text : "");
+  $("cal-warning-calibrate").textContent = shown ? `Calibrate for ${warning.band}` : "";  // text, never markup
+  $("cal-warning-calibrate").dataset.band = shown ? warning.band : "";
+}
+
+$("cal-warning-calibrate").addEventListener("click", () => {
+  const band = $("cal-warning-calibrate").dataset.band;  // read first: a new tab clears the result
+  selectTab($("tab-calibrate"));
+  $("cal-band").value = band;
+  $("cal-band").dispatchEvent(new Event("change"));  // as if chosen there: Measure open follows
+  $("cal-band").focus();
+});
+$("cal-warning-say").addEventListener("click", () => $("calibrated-for").focus());
 
 // --- the NanoVNA view: the stock screen's look (NanoVNA-D 1.2.46 plot.c), drawn from stock_screen.py's model ---
 const SVG = "http://www.w3.org/2000/svg";
@@ -528,8 +561,12 @@ for (const tab of tabs) {
 }
 
 // --- the cable check: only with "No antenna connected" ticked, cleared after every check -------
+// A check that's off says why (review 2026-12-16); empty while Python is starting, the one other reason.
+const TICK_FIRST = "Tick No antenna connected first: this sweeps outside the ham bands.";
+
 function allowCableCheck() {
   $("check-cable").disabled = !(pythonReady && $("no-antenna").checked);
+  $("check-cable-why").textContent = pythonReady && !$("no-antenna").checked ? TICK_FIRST : "";
 }
 
 $("no-antenna").addEventListener("change", allowCableCheck);
@@ -554,6 +591,7 @@ $("cable-controls").addEventListener("submit", async (event) => {
 // --- the transformer and choke tests: only with "No antenna connected" ticked, cleared after every test ---
 function allowBalunCheck() {
   $("check-balun").disabled = !(pythonReady && $("balun-no-antenna").checked);
+  $("check-balun-why").textContent = pythonReady && !$("balun-no-antenna").checked ? TICK_FIRST : "";
 }
 
 $("balun-no-antenna").addEventListener("change", allowBalunCheck);
