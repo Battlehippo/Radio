@@ -57,7 +57,7 @@ def test_the_tab_gets_the_same_steps_as_the_command(tmp_path):
 def test_a_good_file_is_shown_with_its_size_and_checksum(tmp_path):
     api, opened = flash_api(tmp_path, firmware_file(tmp_path))
     answer = api.firmware_choose()
-    assert answer == {"ok": True, "file": {"name": "matchet-h.bin", "size": len(FIRMWARE), "sha256": SHA}}
+    assert answer == {"ok": True, "file": {"name": "matchet-h.bin", "size": len(FIRMWARE), "sha256": SHA, "listed": None}}
     assert api._choose_file.asked[0][0] == "firmware" and opened == []  # no USB yet
 
 
@@ -93,6 +93,72 @@ def test_only_bin_files(tmp_path):
 def test_a_missing_file(tmp_path):
     api, _ = flash_api(tmp_path, str(tmp_path / "gone.bin"))
     assert "Couldn't open" in api.firmware_choose()["error"]
+
+
+# --- The release's SHA256SUMS.txt beside the file (user 2026-12-16: where would anyone get the checksum?) ---
+
+def sums(tmp_path, text, name="SHA256SUMS.txt"):
+    (tmp_path / name).write_bytes(text if isinstance(text, bytes) else text.encode())
+
+
+@pytest.mark.parametrize("line", [f"{SHA}  matchet-h.bin\n", f"{SHA.upper()} *matchet-h.bin\r\n"])
+def test_the_releases_checksum_beside_the_file_is_found(tmp_path, line):
+    # sha256sum's text and binary lines; uppercase hex too. The other lines are for other files.
+    sums(tmp_path, "0" * 64 + "  matchet-macOS.dmg\n" + line + "1" * 64 + "  matchet-Windows-Setup.exe\n")
+    api, _ = flash_api(tmp_path, firmware_file(tmp_path))
+    answer = api.firmware_choose()
+    assert answer["ok"] is True and answer["file"]["listed"] == SHA
+
+
+@pytest.mark.parametrize("text", [
+    "",                                          # empty
+    "0" * 64 + "  matchet-macOS.dmg\n",           # lists other files only
+    "not a checksum list\n",                     # nothing in its form
+    f"{SHA}  matchet-h.bin.old\n",                # a name that only starts the same
+    f"{SHA[:63]}  matchet-h.bin\n",               # one hex digit short
+])
+def test_nothing_listed_for_it_leaves_the_checksum_to_the_user(tmp_path, text):
+    sums(tmp_path, text)
+    api, _ = flash_api(tmp_path, firmware_file(tmp_path))
+    answer = api.firmware_choose()
+    assert answer["ok"] is True and answer["file"]["listed"] is None
+
+
+def test_no_list_beside_it(tmp_path):
+    api, _ = flash_api(tmp_path, firmware_file(tmp_path))
+    assert api.firmware_choose()["file"]["listed"] is None
+
+
+def test_a_file_that_doesnt_match_its_listed_checksum_is_refused(tmp_path):
+    sums(tmp_path, "ab" * 32 + "  matchet-h.bin\n")
+    api, opened = flash_api(tmp_path, firmware_file(tmp_path))
+    answer = api.firmware_choose()
+    assert answer["ok"] is False and "doesn't match" in answer["error"] and "download it again" in answer["error"]
+    assert answer["file"]["name"] == "matchet-h.bin"
+    assert api.firmware_install(SHA, True)["ok"] is False and opened == []  # never installable
+
+
+def test_a_file_listed_twice_differently_is_refused(tmp_path):
+    sums(tmp_path, f"{SHA}  matchet-h.bin\n" + "ab" * 32 + "  matchet-h.bin\n")
+    api, _ = flash_api(tmp_path, firmware_file(tmp_path))
+    answer = api.firmware_choose()
+    assert answer["ok"] is False and "twice" in answer["error"]
+
+
+@pytest.mark.parametrize("data", [b"\xff\xfe" + "x".encode("utf-16-le") * 10, b"\x00" * 70_000])
+def test_a_list_that_isnt_text_or_is_huge_is_refused_not_trusted(tmp_path, data):
+    sums(tmp_path, data)
+    api, _ = flash_api(tmp_path, firmware_file(tmp_path))
+    answer = api.firmware_choose()
+    assert answer["ok"] is False and "SHA256SUMS.txt" in answer["error"]
+
+
+def test_a_huge_list_is_not_read_whole(tmp_path, monkeypatch):
+    sums(tmp_path, f"{SHA}  matchet-h.bin\n" + "#" * 1_000_000)
+    monkeypatch.setattr("pathlib.Path.read_bytes", lambda self: pytest.fail("read the whole file"))
+    monkeypatch.setattr("pathlib.Path.read_text", lambda self, *a, **k: pytest.fail("read the whole file"))
+    api, _ = flash_api(tmp_path, firmware_file(tmp_path))
+    assert api.firmware_choose()["ok"] is False
 
 
 def test_choosing_cancelled_keeps_nothing(tmp_path):
@@ -262,6 +328,16 @@ def test_a_damaged_backup_is_refused_before_usb(tmp_path):
     api._choose_file = Chooser(first)
     answer = api.firmware_restore()
     assert answer["ok"] is False and "doesn't match its checksum" in answer["error"] and opened == []
+
+
+def test_a_file_that_isnt_a_backup_says_where_the_backups_are(tmp_path):
+    # User 2026-12-16: the firmware was picked in Restore; the message spoke of a missing checksum file
+    api, opened = flash_api(tmp_path, firmware_file(tmp_path, name="matchet-firmware-H.bin"), dfu=FakeDfu())
+    answer = api.firmware_restore()
+    assert answer["ok"] is False and opened == []
+    assert "matchet-firmware-H.bin isn't a backup" in answer["error"]
+    assert str(tmp_path / "backups") in answer["error"] and "nanovna-h-backup-" in answer["error"]
+    assert "Nothing was changed" in answer["error"]
 
 
 def test_restore_cancelled(tmp_path):

@@ -127,6 +127,14 @@ keeps only NanoVNA-D's 32 palette colors, and 23 of Matchet's 25 aren't among th
 ### 1c. Release checklist for 0.1.0 (not a pre-release)
 
 1. One install from the app's Firmware tab (backup made first, restore tested).
+   **Hand test 2026-12-16 (user, macOS):** beta.24's release firmware installed from the tab, backup first.
+   Found and fixed: where to get the SHA-256 (now read from SHA256SUMS.txt beside the file); Restore opened
+   in the last folder, and the firmware was picked as a backup (now opens in the backups folder, and a
+   non-backup says where they are). Restore wrote correctly, but the wrong backups were picked: 55 named only
+   by date, and a restore rolls back calibration and settings too, unannounced (a Dec 13 factory backup,
+   then an older CI build); `matchet flash --restore` put 094155 back. While in DFU the window's status says
+   "No NanoVNA found", while the tab finds it. Open: show what a backup holds and confirm; the status
+   wording on the Firmware tab. Done again after those.
 2. DFU from Matchet's Settings > Firmware update; then the DFU steps in flasher.py updated to say whether
    it's safe.
 3. Windows hand test of the new beta (find, sweep, Firmware tab).
