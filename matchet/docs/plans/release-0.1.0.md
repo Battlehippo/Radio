@@ -42,7 +42,8 @@ real NanoVNA-H (bench results in the README).
 ## Before tagging (next-phase.md 1c)
 
 - [ ] 1c item 1: see the "isn't your newest backup" warning in the app.
-- [ ] 1c item 3: Windows hand test of a beta built from this code (find, sweep, Firmware tab).
+- [x] 1c item 3: Windows hand test waived (user, 2026-12-16): CI's build, window and self-test only.
+- [x] 1c item 5: bench table without the EFHW and balun rows (user, 2026-12-16): added after 0.1.0.
 - [x] firmware-commit.txt names the firmware on the test unit (05b018a, fork CI green, flashed 2026-12-16).
 - [x] All three app builds green on GitHub (326b8a0, 2026-12-16; macOS after a rerun: runner capacity).
 - Tag `matchet-v0.1.0` (pyproject.toml already says 0.1.0); the workflow makes a DRAFT; paste the above;
