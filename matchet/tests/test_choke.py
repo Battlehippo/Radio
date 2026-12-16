@@ -113,3 +113,23 @@ def test_report_reminds_to_calibrate_both_ports_unless_done_here():
 def test_report_warns_loudly_when_the_nanovna_has_no_thru_calibration():
     text = choke_report(mixed(), calibrated=True, thru=False)
     assert "aren't corrected" in text and "Both ports" in text
+
+
+# --- 2b item 3 (2026-12-16): a weak or fair choke says what to do next (Palomar, RFI Tips, Tricks & Techniques) ---
+
+CHOKE_NEXT = ("  To raise it on those bands: add turns (the choking impedance rises with the square of the turns:\n"
+              "  twice the turns, four times the impedance), or use a core of a ferrite mix made for them (a 2.4-inch\n"
+              "  mix 31 toroid with several turns covers about 1 to 31 MHz). Then test again.")
+
+
+def test_a_weak_band_says_what_to_do_under_the_answer():
+    text = choke_report(mixed(), calibrated=True, thru=True)
+    assert text.split("\n", 1)[1].startswith(CHOKE_NEXT + "\n")
+
+
+def test_a_fair_band_says_it_too():
+    assert CHOKE_NEXT in choke_report(analyze_choke(sweep(lambda hz: 700)), calibrated=True, thru=True)
+
+
+def test_good_or_better_everywhere_says_nothing_to_do():
+    assert "add turns" not in choke_report(analyze_choke(sweep(lambda hz: 1500)), calibrated=True, thru=True)

@@ -105,3 +105,26 @@ def test_report_calibration_notes_match_the_choke_tests():
     assert "Both ports" not in loss_report(rising(), calibrated=True, thru=True)
     assert "HF wide" in loss_report(rising(), calibrated=False, thru=True)
     assert "aren't corrected" in loss_report(rising(), calibrated=True, thru=False)
+
+
+# --- 2b item 3 (2026-12-16): what the worst band's loss means at a typical 100 W (no sourced limit in dB) ---
+
+def test_the_worst_loss_in_watts_at_100_w_under_the_answer():
+    text = loss_report(analyze_loss(sweep(lambda hz: 3.0), "direct"), calibrated=True, thru=True)
+    assert text.splitlines()[1] == ("  At 100 W from the radio, about 50 W is lost on 160m: it heats the item, "
+                                    "or comes back to the radio.")
+
+
+def test_a_typical_balun_loses_a_little():
+    assert "about 11 W is lost on 6m" in loss_report(rising(), calibrated=True, thru=True)  # 0.5 dB
+
+
+def test_a_pair_says_each_transformers_share():
+    # 0.5 dB through the pair is 0.25 dB each (the answer line's figure): 100 x (1 - 10^-0.025) = 5.6 W
+    text = loss_report(rising("back-to-back"), calibrated=True, thru=True)
+    assert "about 6 W is lost in each transformer on 6m: it heats the transformer" in text
+
+
+def test_no_measurable_loss_says_no_watts():
+    assert "100 W" not in loss_report(analyze_loss(sweep(lambda hz: 0.0), "direct"), calibrated=True, thru=True)
+

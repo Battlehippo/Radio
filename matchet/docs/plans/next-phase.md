@@ -196,9 +196,13 @@ and the NanoVNA's sweep settings are put back.
 
 **2026-12-16:** 1 and 2 built earlier the same day (Getting started; the calibration warning with
 Calibrate). 3 checked on every tab with good and bad results: the Antenna tab says what to do (trim, or
-none); the cable check gives its length. Gaps, wording to be sourced and agreed with the user: a weak or fair
-choke, a transformer above 2:1 everywhere, and any through loss (numbers only, no verdict) don't say what to
-do next.
+none); the cable check gives its length. Gaps: a weak or fair
+choke, a transformer above 2:1 everywhere, and any through loss (numbers only, no verdict) didn't say what to
+do next. **Fixed the same day** (wording agreed with the user, test-first): a fair or weak choke says to add
+turns or use a ferrite mix made for those bands (Palomar, RFI Tips, Tricks & Techniques); a transformer
+above 2:1 lists what to check before the windings (the resistor for the ratio, Ratio, the connections; no
+compensation-capacitor advice, the sources disagree); through loss gives the worst band in watts at a
+typical 100 W (no source gives a limit in dB). 2b done.
 
 ### 2c. The learning layer
 
