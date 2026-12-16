@@ -49,13 +49,20 @@ measured value with the date.
 |---|---|---|
 | 50 ohm load | SWR under 1.02 (was 1.1) | calibration applies; **done 2026-12-16**, below |
 | Open, short | each read as itself; swapped standards caught | cal wizard wrong-part detection |
-| Kit thru (PORT 1 to PORT 2) | loss near 0 dB | THRU step, through loss direct |
+| Kit thru (PORT 1 to PORT 2) | loss within 0.1 dB (user) | THRU step, through loss direct; **done 2026-12-16**, below |
 | Coax of known length | length within 2% **(my call)** with the right VF | cable check, distance to fault |
 | Two identical transformers back to back | the app's and the handheld's loss agree within 0.1 dB | Loss back to back |
 | Resistor on a transformer | rated as the app rates it | Test transformer |
 | EFHW on 40 m | the flat SWR seen before | antenna sweep, 2:1 bandwidth |
 
 #### Results
+
+**Thru, 2026-12-16.** New HF calibration from the handheld wizard, all four steps (open, short, load, thru
+cable PORT 1 to PORT 2), saved to slot 1 (1.7-56 MHz, 101 points; it replaced slot 1's one-port calibration;
+status `load Es Er Et cal'ed`). The same cable as the THRU step. Over USB, 3 sweeps: worst through loss
+0.0038, 0.0042, 0.0048 dB (a fourth, in the test: 0.007 dB). The handheld's Test balun > Loss direct: 0.01 dB
+on every band 160 m to 6 m. Limit 0.1 dB (user): `MATCHET_THRU=1` in test_hardware.py, checked to fail at
+0.001 dB. Like the load, this proves the THRU step applies, not that it's accurate.
 
 **50 ohm load, 2026-12-16.** The unit's own one-port calibration (status `load Es Er cal'ed`; 1.5-30 MHz,
 101 points), the same load as the calibration's, on PORT 1. Swept as found, then reseated finger-tight three

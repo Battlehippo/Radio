@@ -7,6 +7,7 @@ signal) and checks your settings come back. They run only when you ask:
     MATCHET_HARDWARE=1 .venv/bin/pytest tests/test_hardware.py
 """
 
+import math
 import os
 import re
 
@@ -14,7 +15,7 @@ import pytest
 from serial.tools import list_ports
 
 from matchet.device import DeviceError, NanoVNA, find_port
-from matchet.scan import calibration_status, scan
+from matchet.scan import calibration_status, scan, scan_s21, thru_calibrated
 
 pytestmark = pytest.mark.skipif(os.environ.get("MATCHET_HARDWARE") != "1",
                                 reason="set MATCHET_HARDWARE=1 with the NanoVNA plugged in")
@@ -82,6 +83,21 @@ def test_a_50_ohm_load_reads_matched_across_the_calibration(nano):
     readings = scan(nano, start, stop, points)
     worst = max(readings, key=lambda r: r.swr)
     assert worst.swr < LOAD_SWR_LIMIT, f"SWR {worst.swr:.3f} at {worst.hz / 1e6:.3f} MHz with the load on PORT 1"
+
+
+THRU_LOSS_LIMIT_DB = 0.1  # user 2026-12-16; bench 2026-12-16: worst of 3 sweeps 0.0048 dB (next-phase.md 1b)
+
+
+@pytest.mark.skipif(os.environ.get("MATCHET_THRU") != "1", reason="set MATCHET_THRU=1 with the thru cable PORT 1 to PORT 2")
+def test_the_thru_reads_no_loss_across_the_calibration(nano):
+    # Like the load: the thru the calibration was made with reads as no loss, which proves the THRU step
+    # applies, not that it's accurate. Swept over the range the unit is set to.
+    assert thru_calibrated(calibration_status(nano)), "no thru calibration (step 4) in use"
+    [settings] = nano.ask("sweep")
+    start, stop, points = map(int, settings.split())
+    worst = max(scan_s21(nano, start, stop, points), key=lambda t: abs(20 * math.log10(abs(t.s21))))
+    loss = 20 * math.log10(abs(worst.s21))
+    assert abs(loss) < THRU_LOSS_LIMIT_DB, f"{loss:+.3f} dB at {worst.hz / 1e6:.3f} MHz through the thru cable"
 
 
 def test_a_second_open_is_refused_while_the_first_holds_the_port(nano):
