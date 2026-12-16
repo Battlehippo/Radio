@@ -95,8 +95,11 @@ def _restore(nano: NanoVNA, settings: tuple[int, int, int], scan_error: DeviceEr
     try:
         nano.ask("sweep", start, stop, points)
     except DeviceError as restore_error:
-        by_hand = (f"Couldn't put the NanoVNA's sweep back ({restore_error}); set it by hand: "
-                   f"{start / 1e6:g} to {stop / 1e6:g} MHz, {points} points")
+        settings_text = f"{start / 1e6:g} to {stop / 1e6:g} MHz, {points} points"
+        if scan_error is not None and str(restore_error) == str(scan_error):  # unplugged: one cause, said once
+            by_hand = f"Its sweep wasn't put back: if it stayed on, set it by hand: {settings_text}"
+        else:
+            by_hand = f"Couldn't put the NanoVNA's sweep back ({restore_error}); set it by hand: {settings_text}"
         if scan_error is not None:
             raise DeviceError(f"{scan_error}\n{by_hand}") from None
         raise DeviceError(by_hand) from None

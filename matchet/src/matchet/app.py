@@ -286,8 +286,8 @@ class Api:
                 with open(path, "w", encoding="utf-8", newline="\n") as file:
                     file.write(text)
             except OSError as error:
-                raise ValueError(f"Couldn't save {path.name}: {error.strerror or error}") from None
-            return {"saved": path.name}
+                raise ValueError(f"Couldn't save {_cut_name(path.name)}: {error.strerror or error}") from None
+            return {"saved": _cut_name(path.name)}
         return self._one_at_a_time(save)
 
     def open_sweep(self, target, antenna_length=None, antenna_type=None, main_band=None, through_coax=False) -> dict:
@@ -768,8 +768,15 @@ def _file_safe(band: str) -> str:
     return "".join(c if c.isalnum() or c == "." else "-" for c in band)
 
 
+# Control characters (a line break would start a line of its own in the report) and the marks that turn
+# text right to left (U+202E shows "evil\u202egpj.s1p" as "evilp1s.jpg"): a name may hold them (macOS and
+# Linux allow it), so they're shown as "?" (2a abuse cases, 2026-12-16).
+_HIDDEN = re.compile("[\x00-\x1f\x7f-\x9f\u200e\u200f\u202a-\u202e\u2066-\u2069]")
+
+
 def _cut_name(name: str) -> str:
-    """A file name for a message: the person chose it, but keep it short."""
+    """A file name for a message: the person chose it, but keep it short and on its own line, as typed."""
+    name = _HIDDEN.sub("?", name)
     return name if len(name) <= 60 else name[:57] + "..."
 
 

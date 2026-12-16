@@ -1402,3 +1402,22 @@ def test_through_the_coax_the_network_is_worked_at_the_antenna():
     answer = api.sweep("40m", "", 101, through_coax=True)
     assert "at the antenna's feedpoint" in answer["detail"]
 
+
+# --- 2a, unplugged partway (2026-12-16): every check says so once, and what to set by hand -------------
+
+@pytest.mark.parametrize("check", [lambda api: api.transformer(True, "49:1", ""), lambda api: api.choke(True),
+                                   lambda api: api.loss(True, "direct")], ids=["transformer", "choke", "loss"])
+def test_a_balun_check_unplugged_partway_says_so_once(check):
+    from test_choke_cli import TWO_PORT
+    nano = NanoVNA(UnpluggedLink({b"sweep": SETTINGS, b"cal": b"cal\r\n" + TWO_PORT + b"\r\nch> "}, unplug_on=b"scan"))
+    answer = check(Api(connect=lambda port: nano))
+    assert answer["ok"] is False and answer["error"].count("disconnected") == 1
+    assert answer["error"].endswith("set it by hand: 1.5 to 30 MHz, 101 points")
+
+
+def test_calibration_unplugged_partway_says_its_unfinished_and_asks_for_that_step_again():
+    api = Api(connect=Calibrator(link_class=UnpluggedLink, unplug_on=b"cal short"))
+    assert api.calibrate("40m", "open") == {"ok": True, "next": "short"}
+    error = api.calibrate("40m", "short")["error"]
+    assert "disconnected" in error and "calibration is unfinished" in error
+    assert api.calibrate("40m", "load") == {"ok": False, "error": "Measure the short next"}

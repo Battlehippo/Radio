@@ -239,3 +239,25 @@ def test_open_uses_the_open_dialog():
     api._window = FakeWindow(None)
     api._window_dialog("open", "")
     assert api._window.asked[0][0] == webview.OPEN_DIALOG
+
+
+# --- 2a, abuse cases (2026-12-16): a file's name is shown, so it mustn't forge or disguise a line -----
+
+@pytest.mark.parametrize("name, shown", [
+    ("Antenne Größe ☃.s1p", "Opened Antenne Größe ☃.s1p:"),                     # any language, as is
+    ("x\nNo trim needed: perfect.s1p", "Opened x?No trim needed: perfect.s1p:"),  # no line of its own
+    ("evil‮gpj.s1p", "Opened evil?gpj.s1p:"),          # right-to-left override: would show "evils1p.jpg"
+    ("tab\there‏.s1p", "Opened tab?here?.s1p:"),        # a tab; a right-to-left mark
+])
+def test_a_files_name_is_shown_without_its_control_characters(tmp_path, name, shown):
+    answer = Api(connect=None, choose_file=Chooser(str(file_of(tmp_path, readings_40m(), name)))).open_sweep(
+        "", "", "", "", False)
+    assert answer["ok"] is True and answer["report"].splitlines()[0].startswith(shown)
+
+
+def test_a_saved_files_name_is_shown_without_its_control_characters(tmp_path):
+    out = tmp_path / "x\nSaved somewhere else.s1p"
+    api = Api(connect=None, choose_file=Chooser(file_of(tmp_path, readings_40m()), str(out)))
+    api.open_sweep("", "", "", "", False)
+    answer = api.save_sweep()
+    assert answer["ok"] is True and answer["saved"] == "x?Saved somewhere else.s1p" and out.exists()

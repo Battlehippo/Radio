@@ -167,8 +167,8 @@ class NanoVNA:
             link.open()
         except serial.SerialException as error:
             if error.errno in (errno.EWOULDBLOCK, errno.EAGAIN) or "Access is denied" in str(error):
-                raise DeviceError(f"Another program is using the NanoVNA ({port}). Close it (another "
-                                  "Matchet window or the matchet command) and try again.") from None
+                raise DeviceError(f"Another program is using the NanoVNA ({port}). Close it (NanoVNA-Saver, "
+                                  "another Matchet window or the matchet command) and try again.") from None
             raise DeviceError(f"Can't open {port}: {error}") from None
         nano = cls(link, read_timeout_s=read_timeout_s)
         nano.sync()
