@@ -9,7 +9,7 @@ import xml.etree.ElementTree as ET
 import pytest
 from test_analysis import antenna
 
-from matchet.plots import smith_svg, swr_svg
+from matchet.plots import CY, R, smith_svg, swr_svg
 from matchet.s11 import reading
 
 SVG = "{http://www.w3.org/2000/svg}"
@@ -217,6 +217,18 @@ def test_smith_key_lines_sit_inside_the_chart_height():
     root = parse(smith_svg(antenna(7_150_000, 60_000)))
     height = float(root.get("viewBox").split()[3])
     assert all(float(t.get("y")) <= height - 4 for t in root.iter(SVG + "text"))
+
+
+def test_in_the_window_the_key_is_left_to_the_page_and_every_label_fits():
+    # User 2026-12-16: the charts side by side, lettering enlarged to read; the key wraps as a caption
+    root = parse(smith_svg(antenna(7_150_000, 60_000), standalone=False))
+    texts = list(root.iter(SVG + "text"))
+    assert [t.text for t in texts if t.get("text-anchor") is None] == []
+    height = float(root.get("viewBox").split()[3])
+    top = next(t for t in texts if t.text.startswith("+jX"))
+    bottom = next(t for t in texts if t.text.startswith("-jX"))
+    assert top.get("dominant-baseline") == "hanging" and float(top.get("y")) >= 0
+    assert CY + R + 18 <= float(bottom.get("y")) <= height - 4  # clear of the circle at 18-unit lettering
 
 
 def test_a_cable_smith_chart_has_no_best_match_dot_and_explains_the_laps():

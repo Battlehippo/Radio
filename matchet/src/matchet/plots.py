@@ -19,11 +19,13 @@ from matchet.s11 import Reading
 W, H = 640, 320
 LEFT, TOP, RIGHT, BOTTOM = 56, 28, 620, 280
 SWR_TOP = 10.0
+KEY_LINE = 26  # the through-the-coax key's own line, under the frequencies
 SWR_TICKS = (1, 1.5, 2, 3, 5, 10)
 
 # Smith chart, with a key underneath: short lines, so they fit the chart's width.
 SIZE = 340
-KEY = 62
+KEY = 78  # the key's three lines, under -jX
+JX_LINE = 18  # -jX's baseline, below the circle
 CX = CY = SIZE / 2
 R = 150
 
@@ -91,18 +93,20 @@ def swr_svg(readings: list[Reading], band: str, standalone: bool = True, target_
         parts.append(f'<line class="target" x1="{tx:.2f}" y1="{TOP}" x2="{tx:.2f}" y2="{BOTTOM}"/>')
         # The label goes on whichever side of the line has more room.
         side, anchor = (tx + 4, "start") if tx < (LEFT + RIGHT) / 2 else (tx - 4, "end")
-        parts.append(f'<text class="target-label" x="{side:.2f}" y="{TOP + 14}" text-anchor="{anchor}">'
+        parts.append(f'<text class="target-label" x="{side:.2f}" y="{TOP + 4}" dominant-baseline="hanging" text-anchor="{anchor}">'
                      f'target {target_hz / 1e6:.3f}</text>')
     if antenna_end:
         parts.append(_polyline("swr-antenna", [(x(r.hz), _swr_y(r.swr)) for r in antenna_end]))
-        parts.append(f'<text class="key" x="{RIGHT}" y="{TOP - 10}" text-anchor="end">solid: radio end, '
+        # On its own line under the frequencies: beside the title, larger lettering would run into it.
+        parts.append(f'<text class="key" x="{RIGHT}" y="{H + KEY_LINE - 6}" text-anchor="end">solid: radio end, '
                      'dashed: at the antenna</text>')
     parts.append(_polyline("swr", pts))
     bx, by = pts[best]
     parts.append(f'<circle class="best" cx="{bx:.2f}" cy="{by:.2f}" r="4"/>')
     what = "SWR (MHz), ham bands shaded" if ham_bands else "SWR across the band (MHz)"
-    parts.append(f'<text x="{LEFT}" y="{TOP - 10}">{escape(band)}: {what}</text>')
-    return _svg(W, H, parts, standalone)
+    # Hung from its top: lettering the window enlarges grows down toward the plot, not off the top.
+    parts.append(f'<text x="{LEFT}" y="4" dominant-baseline="hanging">{escape(band)}: {what}</text>')
+    return _svg(W, H + (KEY_LINE if antenna_end else 0), parts, standalone)
 
 
 ECHO_FLOOR_DB = -60  # the bottom of the echo plot
@@ -157,12 +161,20 @@ def smith_svg(readings: list[Reading], standalone: bool = True, cable: bool = Fa
         *([] if cable else [f'<circle class="best" cx="{bx:.4f}" cy="{by:.4f}" r="4"/>']),
         f'<text x="{CX - R + 4}" y="{CY - 6}" text-anchor="start">short</text>',
         f'<text x="{CX + R - 4}" y="{CY - 6}" text-anchor="end">open</text>',
-        f'<text x="{CX}" y="{CY - R - 8}" text-anchor="middle">+jX (inductive)</text>',
-        f'<text x="{CX}" y="{CY + R + 18}" text-anchor="middle">-jX (capacitive)</text>',
-        *(f'<text x="10" y="{SIZE + 16 + 18 * i}">{line}</text>'
-          for i, line in enumerate(CABLE_KEY if cable else ANTENNA_KEY)),
+        # Hung from the top edge, and the bottom one a line lower than the circle: lettering the window
+        # enlarges (side by side, user 2026-12-16) grows into the margins, not off the chart.
+        f'<text x="{CX}" y="5" dominant-baseline="hanging" text-anchor="middle">+jX (inductive)</text>',
+        f'<text x="{CX}" y="{CY + R + JX_LINE}" text-anchor="middle">-jX (capacitive)</text>',
     ]
+    if not standalone:  # the window shows the key as a caption under the chart (smith_key), so it wraps
+        return _svg(SIZE, SIZE + JX_LINE + 4, parts, standalone)
+    parts += [f'<text x="10" y="{SIZE + JX_LINE + 18 * (i + 1)}">{line}</text>' for i, line in enumerate(smith_key(cable))]
     return _svg(SIZE, SIZE + KEY, parts, standalone)
+
+
+def smith_key(cable: bool = False) -> list[str]:
+    """What the Smith chart's marks mean: an antenna's, or a cable's."""
+    return list(CABLE_KEY if cable else ANTENNA_KEY)
 
 
 def _swr_y(swr: float) -> float:

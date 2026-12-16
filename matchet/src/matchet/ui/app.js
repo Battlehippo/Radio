@@ -292,7 +292,32 @@ function show(answer) {
   // The SVG comes from matchet's own plot code, not from the NanoVNA or anything typed.
   $("swr").innerHTML = answer.ok ? answer.swr_svg || "" : "";  // a cable has no SWR plot
   $("smith").innerHTML = answer.ok ? answer.smith_svg || "" : "";  // a transformer has no Smith chart
+  // Its key as a caption under it, so it wraps at any width (user 2026-12-16). Text, never markup.
+  if (answer.ok && answer.smith_svg && Array.isArray(answer.smith_key)) {
+    const caption = document.createElement("figcaption");
+    caption.append(...answer.smith_key.filter((line) => typeof line === "string").map((line) => {
+      const span = document.createElement("span");
+      span.textContent = line;
+      return span;
+    }));
+    $("smith").append(caption);
+  }
+  fitChartText();
 }
+
+// A chart drawn smaller than its own units shrinks its lettering too: size it so it reads at about 12 px on
+// screen, whatever the chart's width (user 2026-12-16: the charts side by side at the top).
+const CHART_TEXT_PX = 12;
+function fitChartText() {
+  for (const figure of [$("swr"), $("smith")]) {
+    const svg = figure.querySelector("svg");
+    const width = svg ? svg.getBoundingClientRect().width : 0;
+    if (!svg || !width || !svg.viewBox.baseVal || !svg.viewBox.baseVal.width) continue;
+    const units = Math.max(CHART_TEXT_PX, CHART_TEXT_PX * svg.viewBox.baseVal.width / width);
+    figure.style.setProperty("--chart-text", `${units.toFixed(1)}px`);
+  }
+}
+new ResizeObserver(fitChartText).observe(document.querySelector(".plots"));
 
 // Before the first sweep on the Antenna tab, what to do (review 2026-12-16: the column was empty).
 function showStart() {

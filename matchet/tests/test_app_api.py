@@ -15,6 +15,7 @@ from test_cable_cli import planned
 from test_device import Port
 
 from matchet.app import PAGE, Api, connect_nanovna, is_app_page
+from matchet.plots import ANTENNA_KEY, CABLE_KEY
 from matchet.settings import settings_file
 from matchet.device import DeviceError, NanoVNA
 from matchet.s11 import reading
@@ -73,6 +74,12 @@ def test_a_calibration_for_another_band_comes_out_as_a_warning():
 def test_a_calibration_covering_the_band_has_no_warning():
     answer = Api(connect=lambda port: good_40m()).sweep("40m", "", 101, calibrated_for="40m")
     assert answer["calibration"] is None
+
+
+def test_the_smith_charts_key_comes_with_it_for_the_page():
+    answer = Api(connect=lambda port: good_40m()).sweep("40m", "", 101)
+    assert answer["smith_key"] == list(ANTENNA_KEY)
+    assert "Red dot" not in answer["smith_svg"]
 
 
 def test_the_plots_have_no_inline_styles_for_the_window():
@@ -260,6 +267,7 @@ def test_cable_length_with_the_smith_chart():
     assert answer["ok"] is True
     assert "Length: 12.00 m (39.4 ft) at velocity factor 0.66" in answer["report"]
     assert answer["smith_svg"].startswith("<svg") and "<style" not in answer["smith_svg"]
+    assert answer["smith_key"] == list(CABLE_KEY)
 
 
 def test_cable_velocity_factor_from_a_length_in_feet():
