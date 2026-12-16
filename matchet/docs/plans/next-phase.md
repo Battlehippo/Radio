@@ -81,6 +81,12 @@ under 0.2 ("reads like a LOAD"; 50x the load, 1/3 the open, one unit only: unver
 refuses one under half the open's (a load at step 2 is accepted today by reading the code; not tried on the
 unit); the wrong-part message adds "screw it on fully".
 
+**Built instead (fork 863f3ae), scale-free:** at step 2, an "open" under 30% of the short's reflection means
+step 1 had a LOAD: back to step 1, "Step 1 read like a LOAD". **On the unit, 2026-12-16 (6c2c72a, HF):**
+LOAD at step 1, SHORT at step 2: back to Step 1 of 4, with "Step 1 read like a LOAD" on screen (read by the
+user; amber, so the screen check's `capture rle` can't see it); Cancel kept slot 1 (load Es Er cal'ed,
+1.5-30 MHz). Not tried on the unit: a load at step 2, the second line of the message.
+
 **Freeze, 2026-12-16:** after cancelling the wizard, the third USB scan (1.5-30 MHz, 101 points, OPEN on
 PORT 1) never finished: the screen froze on the 40m detail screen and USB stopped answering; a power cycle
 brought it back with slot 1. Not yet reproduced; to diagnose.
