@@ -19,11 +19,14 @@ from matchet.device import DeviceError, NanoVNA, find_port
 from matchet.flasher import (DFU_STEPS, DfuError, FirmwareError, FlashError, Flasher, check_backup, check_firmware,
                              running_now)
 from matchet.balun import CONNECTIONS, RATIOS
+from matchet.compare import check_overlap, since_reference
 from matchet.measure import (PRESET_NAMES, SECONDS_PER_BAND, BandMeasurement, band_for_target, check_bands, measure_band,
                               measure_bands, measure_cable, measure_choke, measure_loss, measure_transformer)
-from matchet.plots import fault_svg
+from matchet.plots import fault_svg, smith_svg, swr_svg
 from matchet.restricted import restricted_notice
+from matchet.s11 import reading
 from matchet.scan import MAX_POINTS
+from matchet.touchstone import read_s1p_file, write_s1p
 
 
 
@@ -66,26 +69,49 @@ def main(argv: list[str] | None = None, connect=connect, open_dfu=open_dfu) -> i
                              "report it, and bands outside it are marked as not calibrated")
     parser.add_argument("--points", type=int, default=MAX_POINTS, help=f"2 to {MAX_POINTS} (default {MAX_POINTS})")
     parser.add_argument("--port", help="the NanoVNA's serial port, if matchet can't find it")
-    parser.add_argument("--out", type=Path, default=Path("output"), help="folder for the SVG plots (default: output)")
+    parser.add_argument("--out", type=Path, default=Path("output"),
+                        help="folder for the SVG plots and the readings (.s1p) (default: output)")
+    parser.add_argument("--compare", type=Path, metavar="FILE",
+                        help="an earlier sweep's .s1p file (e.g. one this command saved): says how the best match "
+                             "moved since then, and draws it dashed")
     args = parser.parse_args(argv)
     args.calibrated = WIDE if args.calibrated == "hf-wide" else args.calibrated
     try:
         if args.band != [args.band[0]] or args.band == ["hf"]:
+            if args.compare is not None:
+                raise ValueError("--compare is for one band: compare each band's sweep on its own")
             return _bands(args, connect)
         band, target = args.band[0], args.target
         if re.fullmatch(r"[0-9.]+", band):  # a frequency: its band or preset, trimmed for it
             if target is not None:
                 raise ValueError(f"{band} is already the target; give a band with --target, or the frequency alone")
             band, target = band_for_target(band), band
+        reference = _reference(args.compare, band)  # read and checked before connecting
         _notice(band)
         measured = measure_band(band, target, args.points, connect, args.port, antenna_length=args.antenna_length,
                                 antenna_type=args.antenna, main_band=args.main_band, calibrated_for=args.calibrated)
+        if reference:
+            print("\n".join(since_reference(reference, measured.readings)), end="\n\n")
         print(measured.report, end="")
-        print(f"\nPlots: {', '.join(str(p) for p in _save_plots(measured, args.out))}")
+        *plots, readings = _save_plots(measured, args.out, reference)
+        print(f"\nPlots: {', '.join(str(p) for p in plots)}\nReadings: {readings}")
         return 0
     except (DeviceError, ValueError, OSError) as error:
         print(f"matchet: {error}", file=sys.stderr)
         return 2
+
+
+def _reference(path: Path | None, band: str):
+    """--compare's file as readings, refused (ValueError) unless it overlaps the band: before connecting."""
+    if path is None:
+        return None
+    readings = [reading(hz, s11) for hz, s11 in read_s1p_file(path)]
+    try:
+        start, stop = band_range(band)
+    except ValueError:
+        return readings  # not a band: measuring it says so
+    check_overlap(readings, start, stop)
+    return readings
 
 
 def _notice(band: str) -> None:
@@ -111,22 +137,33 @@ def _bands(args, connect) -> int:
     print(run.summary)
     for measured in run.measured:
         print("=" * 72, measured.report, sep="\n", end="\n")
-    plots = [str(p) for measured in run.measured for p in _save_plots(measured, args.out)]
-    print(f"Plots: {', '.join(plots)}")
+    saved = [_save_plots(measured, args.out) for measured in run.measured]
+    print(f"Plots: {', '.join(str(p) for *plots, _ in saved for p in plots)}")
+    print(f"Readings: {', '.join(str(readings) for *_, readings in saved)}")
     if run.failed:
         print(f"matchet: stopped at {run.failed[0]}: {run.failed[1]}", file=sys.stderr)
         return 2
     return 0
 
 
-def _save_plots(measured: BandMeasurement, folder: Path) -> list[Path]:
-    """File names are made here from the band (already checked against the band list) and the
-    time, never from anything typed, so they can't point outside the folder."""
+def _save_plots(measured: BandMeasurement, folder: Path, reference=None) -> list[Path]:
+    """The SWR and Smith plots, then the readings as a .s1p file (to compare with later, or open elsewhere).
+    File names are made here from the band (already checked against the band list) and the
+    time, never from anything typed, so they can't point outside the folder.
+    `reference`: --compare's readings, drawn dashed on both plots."""
     folder.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-    paths = [folder / f"{measured.band}-{stamp}-swr.svg", folder / f"{measured.band}-{stamp}-smith.svg"]
-    paths[0].write_text(measured.swr_svg, encoding="utf-8")
-    paths[1].write_text(measured.smith_svg, encoding="utf-8")
+    now = datetime.now()
+    stamp = now.strftime("%Y%m%d-%H%M%S")
+    paths = [folder / f"{measured.band}-{stamp}-swr.svg", folder / f"{measured.band}-{stamp}-smith.svg",
+             folder / f"{measured.band}-{stamp}.s1p"]
+    swr, smith = measured.swr_svg, measured.smith_svg
+    if reference:
+        swr = swr_svg(measured.readings, measured.band, target_hz=measured.target_hz, reference=reference)
+        smith = smith_svg(measured.readings, reference=reference)
+    paths[0].write_text(swr, encoding="utf-8")
+    paths[1].write_text(smith, encoding="utf-8")
+    paths[2].write_text(write_s1p([(r.hz, r.s11) for r in measured.readings],
+                                  comment=f"Matchet, {measured.band}, swept {now:%Y-%m-%d %H:%M}"), encoding="utf-8")
     return paths
 
 

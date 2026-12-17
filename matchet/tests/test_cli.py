@@ -220,3 +220,89 @@ def test_a_sweep_touching_a_restricted_band_prints_a_notice_first(capsys):
 def test_no_notice_on_a_ham_band(capsys):
     code, out, err, _ = run(capsys, ["2m"], error=DeviceError("No NanoVNA found. Is it plugged in?"))
     assert "Restricted" not in err
+
+
+# --- every sweep saves its readings; --compare FILE (multiband-and-compare.md, part B) --------------------
+
+def good_40m(f0=7_153_000):
+    command = b"scan 7000000 7300000 101 3"
+    return fake_nano(command, reply_for(command, antenna(f0, 60_000)))
+
+
+def test_every_band_sweep_saves_its_readings_beside_the_plots(capsys, tmp_path):
+    from matchet.touchstone import read_s1p
+    _, out, _, _ = run(capsys, ["40m", "--out", str(tmp_path / "plots")], good_40m())
+    saved = list((tmp_path / "plots").glob("40m-*.s1p"))
+    assert len(saved) == 1 and f"Readings: {saved[0]}" in out
+    svg = next((tmp_path / "plots").glob("40m-*-swr.svg"))
+    assert saved[0].name == svg.name.removesuffix("-swr.svg") + ".s1p"  # the same time stamp
+    text = saved[0].read_text()
+    assert text.startswith("! Matchet, 40m, swept ")
+    points = read_s1p(text)
+    assert len(points) == 101 and points[0][0] == 7_000_000
+
+
+def reference_file(tmp_path, f0=7_051_000, name="before.s1p", **kwargs):
+    from matchet.touchstone import write_s1p
+    path = tmp_path / name
+    path.write_text(write_s1p([(r.hz, r.s11) for r in antenna(f0, 60_000, **kwargs)], comment="test"))
+    return path
+
+
+def test_compare_puts_since_the_reference_first(capsys, tmp_path):
+    path = reference_file(tmp_path)
+    before = path.read_bytes()
+    code, out, _, _ = run(capsys, ["40m", "--compare", str(path)], good_40m(7_150_000))
+    assert code == 0
+    assert out.startswith("Since the reference: the best match moved up 99 kHz (1.4%), from 7.051 to 7.150 MHz.")
+    assert "40m: best match SWR 1.00 at 7.150 MHz" in out  # the usual report follows
+    assert path.read_bytes() == before  # only read
+    swr = next((tmp_path / "output").glob("40m-*-swr.svg")).read_text()
+    smith = next((tmp_path / "output").glob("40m-*-smith.svg")).read_text()
+    assert 'class="swr-before"' in swr and 'class="trace-before"' in smith
+
+
+def written(path, content):
+    path.write_bytes(content.encode() if isinstance(content, str) else content)
+    return path
+
+
+@pytest.mark.parametrize("make, words", [
+    (lambda d: d / "gone.s1p", "Couldn't open gone.s1p"),
+    (lambda d: (d / "folder.s1p").mkdir() or d / "folder.s1p", "Couldn't open folder.s1p"),
+    (lambda d: written(d / "x.s1p", b"\xff\xfe\x00binary"), "isn't a text file"),
+    (lambda d: written(d / "x.s1p", "# Hz S RI R 75\n7000000 0 0\n7100000 0 0\n"), "R 75 ohms"),
+    (lambda d: written(d / "x.s1p", "# Hz S RI R 50\n7000000 nan 0\n7100000 0 0\n"), "not a number"),
+    (lambda d: written(d / "x.txt", "# Hz S RI R 50\n"), "only .s1p"),
+    (lambda d: reference_file(d, f0=14_150_000, start=14_000_000, stop=14_350_000), "doesn't overlap"),
+])
+def test_a_bad_reference_is_refused_before_connecting(capsys, tmp_path, make, words):
+    code, _, err, opened = run(capsys, ["40m", "--compare", str(make(tmp_path))], good_40m())
+    assert code == 2 and words in err and err.count("\n") == 1 and opened == []
+
+
+def test_a_big_reference_is_refused_before_reading_it(capsys, tmp_path):
+    from matchet.touchstone import MAX_BYTES
+    path = tmp_path / "big.s1p"
+    path.write_bytes(b"!" * (MAX_BYTES + 1))
+    code, _, err, opened = run(capsys, ["40m", "--compare", str(path)], good_40m())
+    assert code == 2 and "over 1 MB" in err and opened == []
+
+
+def test_a_long_reference_name_is_cut_short(capsys, tmp_path):
+    code, _, err, _ = run(capsys, ["40m", "--compare", str(tmp_path / ("x" * 200 + ".s1p"))], good_40m())
+    assert code == 2 and "x" * 200 not in err and "..." in err
+
+
+def test_compare_is_for_one_band(capsys, tmp_path):
+    code, _, err, opened = run(capsys, ["40m", "20m", "--compare", str(reference_file(tmp_path))], good_40m())
+    assert code == 2 and "--compare is for one band" in err and opened == []
+
+
+def test_a_failed_sweep_with_compare_is_the_usual_error_and_no_comparison(capsys, tmp_path):
+    from matchet.device import DeviceError
+    path = reference_file(tmp_path)
+    before = path.read_bytes()
+    code, out, err, _ = run(capsys, ["40m", "--compare", str(path)], error=DeviceError("No NanoVNA found"))
+    assert code == 2 and err == "matchet: No NanoVNA found\n" and "Since the reference" not in out
+    assert path.read_bytes() == before

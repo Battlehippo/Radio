@@ -328,3 +328,42 @@ def test_the_smith_charts_short_and_open_labels_have_a_halo():
         assert f'class="edge-label"' in svg.split(f">{word}</text>")[0].rsplit("<text", 1)[1]
     assert svg.index(">short</text>") > svg.index('class="trace"')  # on top of the trace
     assert re.search(r"text\.edge-label\s*\{[^}]*paint-order:\s*stroke", svg)  # saved files carry it too
+
+
+# --- before/after compare: the reference drawn under this sweep (multiband-and-compare.md, part B) ----
+
+def test_the_reference_is_a_second_dashed_line_with_a_key():
+    now, before = antenna(7_150_000, 60_000), antenna(7_100_000, 60_000)
+    svg = swr_svg(now, "40m", reference=before)
+    root = parse(svg)
+    lines = [p for p in root.iter(SVG + "polyline") if p.get("class") == "swr-before"]
+    assert len(lines) == 1 and len(lines[0].get("points").split()) == len(before)
+    assert "solid: now, dashed: before" in svg
+    assert 'class="swr-before"' not in swr_svg(now, "40m") and "dashed: before" not in swr_svg(now, "40m")
+
+
+def test_reference_points_outside_this_sweep_are_left_out():
+    before = antenna(7_150_000, 60_000, start=7_100_000, stop=7_400_000)  # 7.300-7.400 is off this chart
+    root = parse(swr_svg(antenna(7_150_000, 60_000), "40m", reference=before))
+    points = next(p for p in root.iter(SVG + "polyline") if p.get("class") == "swr-before").get("points").split()
+    xs = [float(p.split(",")[0]) for p in points]
+    assert len(points) == sum(1 for r in before if r.hz <= 7_300_000)
+    assert max(xs) <= 620 + 1e-6  # RIGHT: nothing drawn past the plot
+
+
+def test_the_reference_and_the_antenna_end_have_one_key_naming_both():
+    now = antenna(7_150_000, 60_000)
+    svg = swr_svg(now, "40m", reference=antenna(7_100_000, 60_000), antenna_end=now)
+    assert svg.count('class="key"') == 1
+    assert "long dashes: at the antenna" in svg and "short dashes: before" in svg
+
+
+def test_the_smith_chart_shows_both_traces_and_says_which_is_which():
+    now, before = antenna(7_150_000, 60_000), antenna(7_100_000, 60_000)
+    root = parse(smith_svg(now, reference=before))
+    classes = [p.get("class") for p in root.iter(SVG + "polyline")]
+    assert classes.count("trace") == 1 and classes.count("trace-before") == 1
+    from matchet.plots import smith_key
+    assert any("Dashed: before" in line for line in smith_key(reference=True))
+    assert not any("before" in line for line in smith_key())
+    assert "Dashed: before" in smith_svg(now, reference=before)  # the saved file carries its own key

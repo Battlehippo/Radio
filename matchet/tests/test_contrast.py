@@ -86,7 +86,7 @@ def test_the_saved_plots_colors_are_readable():
     background = "#ffffff"
     text = {cls: saved(cls, "fill") for cls in ("text", ".note", ".note-3", ".target-label")}
     marks = {cls: saved(cls, "stroke") for cls in (".swr", ".edge", ".r-50", ".axis", ".two-to-one",
-                                                   ".three-to-one", ".target")} | {".best": saved(".best", "fill")}
+                                                   ".three-to-one", ".target", ".swr-before")} | {".best": saved(".best", "fill")}
     low = {c: round(contrast(full(v), background), 2) for c, v in text.items() if contrast(full(v), background) < 4.5}
     low |= {c: round(contrast(full(v), background), 2) for c, v in marks.items() if contrast(full(v), background) < 3}
     assert not low, f"saved plots: under WCAG AA on white: {low}"
