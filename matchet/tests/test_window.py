@@ -67,3 +67,18 @@ def test_the_app_quits_even_if_a_call_from_the_page_is_still_running():
     assert done.returncode == 0, done.stdout + done.stderr
     assert '"guarded": true' in done.stdout
     assert time.monotonic() - started < 45
+
+
+LEAK_PROBE = os.path.join(os.path.dirname(__file__), "window_leak_probe.py")
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="measured on macOS's WebKit only")
+def test_calls_from_the_page_still_pile_up_in_webkit():
+    # A canary, not a goal: the README's Known limits says a long Live session grows the app's memory on
+    # macOS (2a, 2026-12-17: 30-117 MB per 20,000 calls). When this fails, a pywebview or WebKit update has
+    # fixed it: check with a long Live run, then take the line out of the README and this test with it.
+    done = subprocess.run([sys.executable, LEAK_PROBE], capture_output=True, text=True, timeout=120)
+    last = done.stdout.strip().splitlines()[-1] if done.stdout.strip() else done.stderr
+    seen = json.loads(last)
+    assert seen.get("calls") == 20_000, seen
+    assert seen["grew_kb"] > 10_000, f"WebKit no longer keeps each answer? {seen}"

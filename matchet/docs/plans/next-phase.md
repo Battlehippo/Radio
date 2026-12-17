@@ -213,6 +213,27 @@ and the NanoVNA's sweep settings are put back.
   for a sweep, under an exclusive lock, so they took turns). With the port held by a script for 45 s, Sweep
   said "Another program is using the NanoVNA (/dev/cu.usbmodem4001). Close it (NanoVNA-Saver, another
   Matchet window or the matchet command) and try again." Pass.
+- Live for an hour (Airband, 50 ohm load on PORT 1): stopped after about 14 min with "Live stopped: The
+  NanoVNA keeps sending without stopping (its shell seems stuck); switch it off and on, then try again."
+  **The Live lockup, caught live:** with nothing sent, the unit streamed about 450 KB/s, an exact 25-byte
+  repeat of `\r\nNanoVNA Shell\r\n` `ch> ` `ch> `: one turn of main()'s shell loop (main.c 3483-3504: banner,
+  prompt, read fails, prompt, read fails, "not connected", again), about 18,000 turns a second, so its
+  200 ms and 1 s sleeps aren't happening. The screen and touch/jog kept working (the UI side was fine).
+  NanoVNA-D's (seen on the factory firmware 2026-11-16 too); needs a debugger (ST-Link on SWD) like the
+  capture lockup. Matchet's handling is right (stops, says switch off and on).
+- **Memory, same run:** the app's Python side flat (about 131 MB); its web view grew about 7 MB a minute
+  (44 to 144 MB in 14 min of Live) and dropped a little when Live stopped. **Found, not fixed (user,
+  2026-12-17).** With the fake NanoVNA in the real window: the page's element count flat (475); growth even
+  with the page's drawing off; a fake Live of 30 min went 38 to 429 MB without leveling. Straight through
+  WKWebView, 40,000 runs each: the same script +8 MB; a different script each time +111 MB (about 2.8 KB
+  each, never freed); the same script eval'ing a different string +7 MB; callAsyncJavaScript with a fixed
+  body and the script as data +5 MB. pywebview hands every answer over as a new script, so a patch sent
+  them through callAsyncJavaScript: pywebview's script shape went from +153 MB to +15 MB, but through the
+  whole bridge the patched app grew more (126-172 MB per 20,000 calls, against 31-117 unpatched), cause
+  unknown. Dropped (copy in the session's scratchpad only). Kept: README Known limits (about 7 MB a minute
+  of Live on a Mac; quitting frees it) and a canary window test (tests/window_leak_probe.py; fails when the
+  growth is gone, so the README line can go). Windows and Linux not measured. A report to pywebview: not
+  sent (user's call).
 
 ### 2b. First run: plugged in, now what?
 
