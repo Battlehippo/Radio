@@ -2,7 +2,7 @@
 
 import math
 
-from matchet.analysis import TWO_TO_ONE, Summary, shown
+from matchet.analysis import TWO_TO_ONE, Summary, shown, width_text
 from matchet.antenna import QUARTER_WAVE_FEET_MHZ, Antenna, resonances
 from matchet.bands import BANDS, HF_WIDE, WIDE, covers
 from matchet.balun import (DEEPEST_DB, GOOD_OHMS, MATCHED, PLENTY_OHMS, POINTS, RATIOS, SHALLOWEST_DB, START_HZ, STOP_HZ,
@@ -129,7 +129,7 @@ def _span(s: Summary) -> str:
     if s.two_to_one_reaches_low and s.two_to_one_reaches_high:
         return "the whole band"
     low, high = s.two_to_one
-    return f"{_mhz(low)}-{_mhz(high)} ({(high - low) / 1000:.0f} kHz)"
+    return f"{_mhz(low)}-{_mhz(high)} ({width_text(high - low)})"
 
 
 def _and(items: list[str]) -> str:
@@ -237,7 +237,7 @@ def _bandwidth(label: str, ratio: str, span: tuple[float, float] | None, reaches
     more = ", and it may go lower" if reaches_low else ", and it may go higher" if reaches_high else ""
     if round(high - low, -3) == 0:  # one reading wide: "0 kHz" would read as none
         return f"{label}: only right at {_mhz((low + high) / 2)} MHz (narrower than the sweep's steps{more})"
-    return f"{label}: {_mhz(low)}-{_mhz(high)} MHz ({(high - low) / 1000:.0f} kHz{more})"
+    return f"{label}: {_mhz(low)}-{_mhz(high)} MHz ({width_text(high - low)}{more})"
 
 
 def _bandwidths_why(band: str) -> list[str]:

@@ -4,6 +4,7 @@ Tests read positions back out of the SVG (parsed as XML), so they check the draw
 not just that some SVG came out."""
 
 import math
+import re
 import xml.etree.ElementTree as ET
 
 import pytest
@@ -316,3 +317,14 @@ def test_the_echo_chart_says_how_far_and_how_many_in_words():
     from matchet.plots import fault_svg
     r = reflections(echo_cable([(6.0, 0.2), (14.35, 0.7)]), 0.66, 50.0, end_m=14.35)
     assert title(fault_svg(r)) == "Echoes along the cable, 0 to 50 m: 2 echoes, listed in the report"
+
+
+def test_the_smith_charts_short_and_open_labels_have_a_halo():
+    # Walk-through 2026-12-17: a cable's laps ran through "short" and "open". The labels are drawn after
+    # the trace, with an outline in the chart's background color so a trace under them can't cut through.
+    from test_cable import cable
+    svg = smith_svg(cable(15.24, 0.66), cable=True)
+    for word in ("short", "open"):
+        assert f'class="edge-label"' in svg.split(f">{word}</text>")[0].rsplit("<text", 1)[1]
+    assert svg.index(">short</text>") > svg.index('class="trace"')  # on top of the trace
+    assert re.search(r"text\.edge-label\s*\{[^}]*paint-order:\s*stroke", svg)  # saved files carry it too

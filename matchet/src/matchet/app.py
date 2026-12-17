@@ -724,7 +724,7 @@ class Api:
         if not self._busy.acquire(blocking=False):
             return {"ok": False, "error": "A sweep is already running"}
         try:
-            return {"ok": True, **measure()}
+            return _flow_answer({"ok": True, **measure()})
         except (DeviceError, ValueError) as error:
             return {"ok": False, "error": str(error)}
         except Exception as error:  # a bug: say so on the page, keep the details for the log
@@ -797,6 +797,48 @@ def _cut_name(name: str) -> str:
     return name if len(name) <= 60 else name[:57] + "..."
 
 
+_TABLE_ROW = re.compile(r"^ +\S.*\S {2,}\S")  # indented, with a run of spaces between columns
+_SENTENCE_END = (".", ":", ";", "!", "?", ")")
+
+
+def flowing(text: str) -> str:
+    """The reports' explanations are written as lines for the terminal; in the window each line carrying on
+    the one before is joined to it, so the page can wrap it to its own width (walk-through 2026-12-17).
+    An explanation (indented) line carries on when the one before is one too and doesn't end a sentence;
+    table rows (aligned columns) and readings (a line starting with a number) are kept as they are."""
+    out: list[str] = []
+    for line in text.split("\n"):
+        previous = out[-1] if out else ""
+        if _carries_on(previous, line):
+            out[-1] = previous.rstrip() + " " + line.strip()
+        else:
+            out.append(line)
+    return "\n".join(out)
+
+
+def _carries_on(previous: str, line: str) -> bool:
+    """Whether `line` (an explanation line) continues the sentence `previous` left unfinished."""
+    if not line.startswith("  ") or not previous.strip() or _TABLE_ROW.match(line) or _TABLE_ROW.match(previous):
+        return False
+    if previous.strip()[:1].isdigit():  # a reading ("15.2 m (50.0 ft): -2.0 dB, the far end") stands alone
+        return False
+    end, lowercase = previous.rstrip()[-1], line.strip()[:1].islower()
+    if not previous.startswith("  "):  # an answer line carrying on into the explanation's indent
+        return lowercase and end not in _SENTENCE_END
+    # A colon mid-sentence ("…the square of the turns:" / "twice the turns, …"): a lowercase line carries on.
+    return end not in _SENTENCE_END or (end == ":" and lowercase)
+
+
+def _flow_answer(answer: dict) -> dict:
+    """The answer's report, detail and calibration warning, flowed for the window (flowing)."""
+    for key in ("report", "detail"):
+        if isinstance(answer.get(key), str):
+            answer[key] = flowing(answer[key])
+    if isinstance(answer.get("calibration"), dict) and isinstance(answer["calibration"].get("text"), str):
+        answer["calibration"] = {**answer["calibration"], "text": flowing(answer["calibration"]["text"])}
+    return answer
+
+
 def _points(value) -> int:
     """The page sends numbers or text; accept whole numbers only."""
     if isinstance(value, str) and value.strip().isdigit():
@@ -828,7 +870,8 @@ def _open_window(api: Api, title: str, **size):
     so none can exist without it."""
     import webview
 
-    window = webview.create_window(title, PAGE.as_uri(), js_api=api, **size)
+    # The page's --ground (app.css): pywebview paints this before the page loads, so no white flash.
+    window = webview.create_window(title, PAGE.as_uri(), js_api=api, background_color="#0a0d0a", **size)
     api._current_url = window.get_current_url
     api._window = window
     return window

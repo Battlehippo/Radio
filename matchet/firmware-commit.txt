@@ -1,3 +1,3 @@
 # The Battlehippo/NanoVNA-D commit each Matchet release builds its firmware from (docs/plans/web-flasher.md).
 # Change it to ship newer firmware; the release checks it's a full 40-character commit hash.
-05b018a8c62c44ec210464a03f051d6118664ffb
+47e429f7dd3757b7000bba8513f7ddf05bd0a562

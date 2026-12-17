@@ -5,6 +5,7 @@ Playwright notes: a group of buttons is found by its role and name, as a screen 
 (get_by_role("group", name="Aircraft")), like a Robot Framework locator but checking the label too.
 """
 
+import pytest
 from playwright.sync_api import Page, expect
 from test_page import app, cable_tab  # noqa: F401  (the fixture: the page with the fake Python, no console errors)
 
@@ -168,3 +169,16 @@ def test_an_unusable_cable_check_turns_it_off_and_says_why(app: Page):  # noqa: 
     expect(box).to_be_disabled()
     expect(box).not_to_be_checked()
     expect(app.locator("#coax-note")).to_contain_text("no far end")
+
+
+@pytest.mark.parametrize("tab", ["Cable", "Balun", "Calibrate", "Firmware"])
+def test_the_nanovna_screen_box_is_only_on_the_antenna_tab(app: Page, tab):
+    # Only a band sweep draws the NanoVNA screen (app.py _view); elsewhere the box did nothing
+    # (walk-through 2026-12-17).
+    box = app.get_by_role("checkbox", name="Show NanoVNA screen")
+    expect(box).to_be_visible()
+    app.get_by_role("tab", name=tab).click()
+    expect(box).to_be_hidden()
+    expect(app.locator("#traces")).to_be_hidden()
+    app.get_by_role("tab", name="Antenna").click()
+    expect(box).to_be_visible()

@@ -5,7 +5,7 @@ import cmath
 import math
 from dataclasses import dataclass
 
-from matchet.analysis import TWO_TO_ONE, shown, spans
+from matchet.analysis import TWO_TO_ONE, shown, spans, width_text
 from matchet.s11 import Reading, reading
 
 
@@ -115,7 +115,7 @@ def match_lines(readings: list[Reading], target_hz: int, at_antenna: bool) -> li
         parts = ", then ".join(_part(p) for p in n.parts)
         lines.append(f"  Option {i}: {parts}" + (" (one part is enough)" if len(n.parts) == 1 else ""))
         mark = " (widest 2:1)" if alone and width == widest else ""
-        lines.append(f"    2:1 or better across {'at least ' if edge else ''}{_hz(width)} of this sweep "
+        lines.append(f"    2:1 or better across {'at least ' if edge else ''}{width_text(width)} of this sweep "
                      f"with these parts{mark}.")
         if n.low_pass:
             lines.append("    Coil in series, capacitor across: low-pass, so it also cuts harmonics.")
@@ -139,8 +139,6 @@ def _width(n: Network, readings: list[Reading], hz: float) -> tuple[float, bool]
     return 0.0, False
 
 
-def _hz(width: float) -> str:
-    return f"{width / 1e6:.2f} MHz" if width >= 1e6 else f"{width / 1e3:.0f} kHz"
 
 
 def _part(p: Part) -> str:
