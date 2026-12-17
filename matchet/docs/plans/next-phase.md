@@ -263,5 +263,5 @@ recall, saveconfig, clearconfig (user: keep). Kept the big font (digits only). S
 
 ## Housekeeping
 
-- `src/dipstick.egg-info` and `src/smith_talk.egg-info` are leftovers from the old names (noted, not
-  deleted).
+- `src/dipstick.egg-info` and `src/smith_talk.egg-info` (leftovers from the old names): removed
+  2026-12-16 with the 0.1.1 cleanup.
