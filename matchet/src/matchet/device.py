@@ -25,7 +25,7 @@ PROMPT = b"ch> "
 # gadget, so the name must say NanoVNA too (T3).
 USB_ID = (0x0483, 0x5740)
 # The power switch cuts the NanoVNA-H off USB too (hand test 2026-11-16): the same error either way.
-_DISCONNECTED = "The NanoVNA disconnected (unplugged or switched off). Reconnect it, switch it on, and try again."
+DISCONNECTED = "The NanoVNA disconnected (unplugged or switched off). Reconnect it, switch it on, and try again."
 
 
 class DeviceError(Exception):
@@ -231,13 +231,13 @@ class NanoVNA:
         try:
             self.link.write(data)
         except serial.SerialException:
-            raise DeviceError(_DISCONNECTED) from None
+            raise DeviceError(DISCONNECTED) from None
 
     def _read(self) -> bytes:
         try:
             return self.link.read(4096)
         except serial.SerialException:
-            raise DeviceError(_DISCONNECTED) from None
+            raise DeviceError(DISCONNECTED) from None
 
     def _read_to_prompt(self, what: str, timeout_s: float) -> bytes:
         reply, silent, max_silent = b"", 0, math.ceil(timeout_s / self._read_timeout_s)

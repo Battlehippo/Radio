@@ -204,6 +204,15 @@ and the NanoVNA's sweep settings are put back.
 - The switch resets the unit with the USB cable plugged in too (a 7-7.3 MHz sweep came back 1.7-56 MHz), so
   "switch the NanoVNA off and on" stays. Unexplained: one earlier try kept step 1 through an off and on
   (`open short` at 7-7.3 MHz afterward); probably the order of presses, not checked.
+- Unplug mid-Live pass: "Live stopped: Couldn't put the NanoVNA's sweep back (The NanoVNA disconnected …);
+  set it by hand: 1.7 to 56 MHz, 101 points": the put-back's form, so the scan had finished (or failed in a
+  way not taken for an unplug; not told apart). Fixed (test-first): a disconnect at the put-back now reads
+  like one mid-scan: "The NanoVNA disconnected …" first and once, then "Its sweep wasn't put back: if it
+  stayed on, set it by hand: …". Not seen on the unit again (the moment is too narrow to aim at).
+- Two copies of the app: Live in one, Sweep in the other: both ran, nothing said (each opens the port only
+  for a sweep, under an exclusive lock, so they took turns). With the port held by a script for 45 s, Sweep
+  said "Another program is using the NanoVNA (/dev/cu.usbmodem4001). Close it (NanoVNA-Saver, another
+  Matchet window or the matchet command) and try again." Pass.
 
 ### 2b. First run: plugged in, now what?
 
