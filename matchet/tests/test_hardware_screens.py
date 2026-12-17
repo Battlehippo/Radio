@@ -2,11 +2,12 @@
 
 Walks screens that only show things: Home, Settings, the Bands list, and back. It never taps a button that
 sweeps, calibrates, saves or enters DFU, and it checks each screen before tapping on it, so a tap can't land
-on the wrong button (Settings' first button starts touch calibration). It ends on Home, as it starts.
+on the wrong button (Settings' buttons start a calibration or touch calibration). It ends on Home, as it starts.
 
-Needs Matchet's firmware on the unit, on Home, and the simulator's screens from the same fork commit:
+Needs Matchet's firmware on the unit, on Home, and the simulator's screens from the same fork commit and
+version (Home's title says it: "Matchet 0.1.2"; a build that isn't a release, "Matchet dev", and no version):
 
-    make -C ~/git/NanoVNA-D/matchet sim OUT=/some/folder
+    make -C ~/git/NanoVNA-D/matchet sim OUT=/some/folder MATCHET_VERSION=0.1.2
     MATCHET_HARDWARE=1 MATCHET_SIM_SCREENS=/some/folder/screens .venv/bin/pytest tests/test_hardware_screens.py
 
 A screen that differs is saved to output/hardware-check/ (what the unit showed, and a picture of the
@@ -31,7 +32,7 @@ OUT = Path(__file__).parent.parent / "output" / "hardware-check"
 # Where each button is, in portrait pixels (the middle of the button in the simulator's screens).
 HOME_SETTINGS = (120, 283)
 HOME_BANDS = (120, 56)
-SETTINGS_BACK = (120, 180)
+SETTINGS_BACK = (120, 238)  # the fourth of four: Calibrate a range, Touch calibration, Firmware update
 BANDS_BACK = (40, 40)
 
 # (what to tap, the screen it must lead to, rectangles to ignore)
