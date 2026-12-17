@@ -225,11 +225,12 @@ def test_a_sweep_with_two_nanovnas_says_unplug_one_not_use_port():
                                                 "(/dev/cu.usbmodem401, /dev/cu.usbmodem402); unplug one"}
 
 
-def test_a_sweep_with_no_nanovna_never_mentions_port():
+def test_a_sweep_with_no_nanovna_never_mentions_port_or_lists_ports():
+    # The list is for --port, which the app hasn't; macOS's own debug and Bluetooth ports only puzzled
+    # (hand test 2026-12-17).
     api = Api(connect=lambda port: connect_nanovna(port, ports=lambda: [RADIO]))
     for answer in (api.sweep("40m", "", 101), api.cable(True, "0.66", "", "50")):
-        assert answer == {"ok": False, "error": "No NanoVNA found. Is it plugged in and switched on? "
-                                                "Serial ports: /dev/cu.usbserial-1410."}
+        assert answer == {"ok": False, "error": "No NanoVNA found. Is it plugged in and switched on?"}
 
 
 def test_status_never_connects():
@@ -400,24 +401,54 @@ def echo(*commands):
     return {c: c + b"\r\nch> " for c in commands}
 
 
+SAVED_STATUS = "load Es Er Et cal'ed"  # `cal` on the unit after a restart, 2026-12-17 (slot 1, HF with thru)
+
+
 class Calibrator:
-    """A fake NanoVNA per step, recording everything sent across steps."""
+    """A fake NanoVNA per step, recording everything sent across steps. `cal` alone answers with the
+    standards measured since `cal reset`, as NanoVNA-D's cmd_cal prints them; `status` overrides that
+    (a NanoVNA switched off and on between steps answers with its saved calibration's)."""
 
     def __init__(self, link_class=FakeLink, **kwargs):
         self.sent, self.connects = [], 0
         self.link_class, self.kwargs = link_class, kwargs
+        self.status = None
+
+    def measured(self) -> str:
+        held = set()
+        for command in self.commands():
+            word = command.removeprefix(b"cal ").decode()
+            if command == b"cal reset":
+                held = set()
+            elif command == b"cal done":
+                held = {"load", "Es", "Er", "cal'ed"} | ({"Et"} if "thru" in held else set())
+            elif command.startswith(b"cal ") and word in CAL_PRINT_ORDER:
+                held.add(word)
+        return " ".join(w for w in CAL_PRINT_ORDER if w in held)
 
     def __call__(self, port):
         self.connects += 1
-        link = self.link_class(echo(b"", b"sweep 7000000 7300000 101", b"sweep 14000000 14350000 101",
-                                    b"sweep 1800000 54000000 101",
-                                    *(b"cal " + s for s in (b"reset", b"open", b"short", b"load", b"isoln", b"thru", b"done"))),
-                               **self.kwargs)
+        replies = echo(b"", b"sweep 7000000 7300000 101", b"sweep 14000000 14350000 101",
+                       b"sweep 1800000 54000000 101",
+                       *(b"cal " + s for s in (b"reset", b"open", b"short", b"load", b"isoln", b"thru", b"done")))
+        status = self.measured() if self.status is None else self.status
+        replies[b"cal"] = b"cal\r\n" + status.encode() + b" \r\nch> "
+        link = self.link_class(replies, **self.kwargs)
         link.written = self.sent
         return NanoVNA(link)
 
     def commands(self):
         return [c.removesuffix(b"\r") for c in self.sent if c != b"\r"]  # \r alone: the connect sync
+
+
+def unplugged(nano: Calibrator, on: bytes) -> Calibrator:
+    """The same NanoVNA (holding the steps `nano` measured) with its cable pulled when `on` is sent."""
+    pulled = Calibrator(UnpluggedLink, unplug_on=on)
+    pulled.status = nano.measured()
+    return pulled
+
+
+CAL_PRINT_ORDER = ("load", "open", "short", "thru", "isoln", "Es", "Er", "Et", "cal'ed")  # cmd_cal's items
 
 
 def test_calibrating_open_short_load_over_the_band():
@@ -426,8 +457,9 @@ def test_calibrating_open_short_load_over_the_band():
     assert api.calibrate("40m", "open") == {"ok": True, "next": "short"}
     assert api.calibrate("40m", "short") == {"ok": True, "next": "load"}
     assert api.calibrate("40m", "load") == {"ok": True, "next": None}
+    # Before each step after the open, `cal` alone: is the NanoVNA still holding the steps before it?
     assert nano.commands() == [b"sweep 7000000 7300000 101", b"cal reset", b"cal open",
-                               b"cal short", b"cal load", b"cal done"]
+                               b"cal", b"cal short", b"cal", b"cal load", b"cal done"]
     assert not any(c.startswith((b"save", b"recall")) for c in nano.commands())
 
 
@@ -480,7 +512,7 @@ def test_a_failed_step_can_be_tried_again():
     nano = Calibrator()
     api = Api(connect=nano)
     api.calibrate("40m", "open")
-    api._connect = Calibrator(UnpluggedLink, unplug_on=b"cal short")
+    api._connect = unplugged(nano, b"cal short")
     answer = api.calibrate("40m", "short")
     assert answer["ok"] is False and "The NanoVNA disconnected" in answer["error"]
     api._connect = nano
@@ -496,10 +528,11 @@ POWER_CYCLE = "switch the NanoVNA off and on"
 @pytest.mark.parametrize("fails_on, done_before", [(b"cal open", []), (b"cal short", ["open"]),
                                                    (b"cal load", ["open", "short"])])
 def test_a_step_failing_after_the_reset_says_how_to_get_the_saved_calibration_back(fails_on, done_before):
-    api = Api(connect=Calibrator())
+    nano = Calibrator()
+    api = Api(connect=nano)
     for step in done_before:
         api.calibrate("40m", step)
-    api._connect = Calibrator(UnpluggedLink, unplug_on=fails_on)
+    api._connect = unplugged(nano, fails_on)
     answer = api.calibrate("40m", fails_on.decode().split()[1])
     assert answer["ok"] is False and "The NanoVNA disconnected" in answer["error"]
     assert POWER_CYCLE in answer["error"]
@@ -531,8 +564,8 @@ def test_calibrating_both_ports_adds_isolation_and_thru_and_applies_after_thru()
     api = Api(connect=nano)
     nexts = [api.calibrate("40m", step, False, True) for step in BOTH]
     assert nexts == [{"ok": True, "next": n} for n in ("short", "load", "isoln", "thru", None)]
-    assert nano.commands() == [b"sweep 7000000 7300000 101", b"cal reset", b"cal open", b"cal short",
-                               b"cal load", b"cal isoln", b"cal thru", b"cal done"]
+    assert nano.commands() == [b"sweep 7000000 7300000 101", b"cal reset", b"cal open", b"cal", b"cal short",
+                               b"cal", b"cal load", b"cal", b"cal isoln", b"cal", b"cal thru", b"cal done"]
 
 
 def test_calibrating_both_ports_over_hf_wide():
@@ -575,10 +608,11 @@ def test_both_ports_must_be_exactly_true_or_false(both_ports):
 
 @pytest.mark.parametrize("fails_on, done_before", [(b"cal isoln", BOTH[:3]), (b"cal thru", BOTH[:4])])
 def test_a_two_port_step_failing_says_how_to_get_the_saved_calibration_back(fails_on, done_before):
-    api = Api(connect=Calibrator())
+    nano = Calibrator()
+    api = Api(connect=nano)
     for step in done_before:
         api.calibrate("40m", step, False, True)
-    api._connect = Calibrator(UnpluggedLink, unplug_on=fails_on)
+    api._connect = unplugged(nano, fails_on)
     answer = api.calibrate("40m", fails_on.decode().split()[1], False, True)
     assert answer["ok"] is False and POWER_CYCLE in answer["error"]
 
@@ -1125,7 +1159,7 @@ def test_calibrating_hf_wide_covers_the_transformer_sweep_exactly():
     for step, following in (("open", "short"), ("short", "load"), ("load", None)):
         assert api.calibrate("wide", step, True) == {"ok": True, "next": following}
     assert nano.commands() == [b"sweep 1800000 54000000 101", b"cal reset", b"cal open",
-                               b"cal short", b"cal load", b"cal done"]
+                               b"cal", b"cal short", b"cal", b"cal load", b"cal done"]
 
 
 @pytest.mark.parametrize("no_antenna", [False, None, "true", 1])
@@ -1413,6 +1447,42 @@ def test_a_balun_check_unplugged_partway_says_so_once(check):
     answer = check(Api(connect=lambda port: nano))
     assert answer["ok"] is False and answer["error"].count("disconnected") == 1
     assert answer["error"].endswith("set it by hand: 1.5 to 30 MHz, 101 points")
+
+
+# A NanoVNA switched off and on between steps (unplugged without a battery, or by hand) forgets the steps
+# and reloads its saved calibration; NanoVNA-D's cal_done then accepts what's left without a word
+# (main.c cal_done), so the app checks with `cal` before each step (hand test 2026-12-17).
+START_AGAIN = ("The NanoVNA no longer holds this calibration's earlier steps: it was switched off and on, "
+               "or calibrated on its own screen, since the open. Start again with the open standard.")
+
+
+@pytest.mark.parametrize("both, done_before, step", [
+    (False, ["open"], "short"), (False, ["open", "short"], "load"),
+    (True, ["open", "short", "load"], "isoln"), (True, ["open", "short", "load", "isoln"], "thru")])
+# restarted; no calibration saved; a step lost; a finished one holding every step (only "cal'ed" says so)
+@pytest.mark.parametrize("status", [SAVED_STATUS, "", "open", "load open short thru isoln Es Er Et cal'ed"])
+def test_a_nanovna_that_lost_the_earlier_steps_starts_over_and_measures_nothing(both, done_before, step, status):
+    nano = Calibrator()
+    api = Api(connect=nano)
+    for done in done_before:
+        api.calibrate("40m", done, False, both)
+    nano.status = status if status != "open" or step != "short" else ""
+    sent = len(nano.commands())
+    answer = api.calibrate("40m", step, False, both)
+    assert answer == {"ok": False, "error": START_AGAIN, "next": "open"}
+    assert nano.commands()[sent:] == [b"cal"]  # asked, then nothing measured and nothing applied
+    assert api.calibrate("40m", step, False, both) == {"ok": False, "error": "Start with the open standard"}
+
+
+def test_a_restarted_nanovna_is_not_called_unfinished_but_a_reset_one_is():
+    for status, unfinished in ((SAVED_STATUS, False), ("", True)):
+        nano = Calibrator()
+        api = Api(connect=nano)
+        api.calibrate("40m", "open")
+        nano.status = status
+        api.calibrate("40m", "short")
+        api._connect = Calibrator(UnpluggedLink, unplug_on=b"sweep")
+        assert (POWER_CYCLE in api.calibrate("40m", "open")["error"]) is unfinished
 
 
 def test_calibration_unplugged_partway_says_its_unfinished_and_asks_for_that_step_again():

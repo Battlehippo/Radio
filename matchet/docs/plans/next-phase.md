@@ -186,6 +186,25 @@ and the NanoVNA's sweep settings are put back.
 - **Still needs the unit and you:** a real unplug mid-Live and mid-calibration in the app; two copies of the
   app at once; Live left an hour; the Live lockup (the nonstop "NanoVNA Shell" stream).
 
+**2026-12-17, with the unit (fw 05b018a, slot 1 HF with thru), app on macOS:**
+- Unplug mid-Live (between passes, it seems): Live stopped and said "No NanoVNA found…"; replugged, Live
+  ran again without a restart. Fixed (test-first): the error now starts "Live stopped:" (the button turning
+  back was easy to miss), and the app's not-found message no longer lists the Mac's own serial ports
+  (debug-console, wlan-debug, Bluetooth-Incoming-Port: the list is for the command's --port).
+- Unplug mid-calibration (before step 2, unit on its battery): "disconnected … calibration is unfinished: try
+  this step again…"; replugged, step 2 went on to the load. Right, because the unit kept step 1. Read
+  with `cal` afterward: the unit held `open short`, uncalibrated, with no sign of it on the handheld's Home
+  (not fixed: a handheld change; flash is tight).
+- Found reading the code: switched off and on between steps, the unit forgets them and reloads slot 1, and
+  NanoVNA-D's `cal done` accepts what's left without a word (main.c cal_done), so the wizard would have
+  finished a calibration of new and old parts. Fixed (test-first): before each step after the open, `cal`
+  alone; missing steps or "cal'ed" means "The NanoVNA no longer holds this calibration's earlier steps … Start
+  again with the open standard." and the page goes back to step 1. **On the unit:** cable out, switched off
+  and on, cable in, Measure load: refused, back to step 1, unit on slot 1 (`load Es Er Et cal'ed`, 1.7-56 MHz).
+- The switch resets the unit with the USB cable plugged in too (a 7-7.3 MHz sweep came back 1.7-56 MHz), so
+  "switch the NanoVNA off and on" stays. Unexplained: one earlier try kept step 1 through an off and on
+  (`open short` at 7-7.3 MHz afterward); probably the order of presses, not checked.
+
 ### 2b. First run: plugged in, now what?
 
 1. With no NanoVNA: one line saying how to connect, not an empty page.

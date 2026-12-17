@@ -134,10 +134,12 @@ def find_port(ports, port_option: bool = True, approved=(), usb_name=windows_usb
     if found:
         raise DeviceError(f"Found more than one NanoVNA ({', '.join(found)}); "
                           + ("choose one with --port" if port_option else "unplug one"))
-    connected = ", ".join(p.device for p in ports) or "no USB serial ports are connected"
     hint = original_firmware_hint(ports, port_option, usb_name)
+    if not port_option:  # the port list is for --port; in the app it names ports nobody can pick
+        raise DeviceError("No NanoVNA found. Is it plugged in and switched on?" + hint)
+    connected = ", ".join(p.device for p in ports) or "no USB serial ports are connected"
     raise DeviceError(f"No NanoVNA found. Is it plugged in and switched on? Serial ports: {connected}."
-                      + (hint or (" If yours has another name, give its port with --port." if port_option else "")))
+                      + (hint or " If yours has another name, give its port with --port."))
 
 
 class NanoVNA:
