@@ -1,4 +1,6 @@
-# Release 0.1.0: what's new (draft)
+# Release 0.1.0: what's new
+
+**Published 2026-12-16 20:15Z** (tag matchet-v0.1.0 at d317d68, firmware a868e0f). Kept as the record.
 
 Paste above the workflow's "Download and install" when the draft release is made (matchet-release.yml
 says to add "What's new" by hand). Changes since beta.24. Drafted 2026-12-16; update if more lands.

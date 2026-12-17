@@ -193,7 +193,7 @@ def test_the_window_dialog_answers_one_path_or_none(answer, path):
     api._window = FakeWindow(answer)
     assert api._window_dialog("save", "40m.s1p") == path
     kind, options = api._window.asked[0]
-    assert kind == webview.SAVE_DIALOG and options["save_filename"] == "40m.s1p"
+    assert kind is webview.FileDialog.SAVE and options["save_filename"] == "40m.s1p"
     assert options["file_types"] == ("Touchstone (*.s1p)",)
 
 
@@ -238,7 +238,7 @@ def test_open_uses_the_open_dialog():
     api = Api(connect=None)
     api._window = FakeWindow(None)
     api._window_dialog("open", "")
-    assert api._window.asked[0][0] == webview.OPEN_DIALOG
+    assert api._window.asked[0][0] is webview.FileDialog.OPEN
 
 
 # --- 2a, abuse cases (2026-12-16): a file's name is shown, so it mustn't forge or disguise a line -----
