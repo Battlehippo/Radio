@@ -15,6 +15,9 @@ Step 3 of [firmware-and-flasher.md](firmware-and-flasher.md). The firmware is th
   LoRa/33cm 874-956 MHz, and one band (the preset's own sweep). Split from the first idea (VHF/UHF
   together, airband/marine on their own) so each range keeps its 101 points dense: 2m gets about 7.
   ADS-B and 23cm use the one-band slot.
+- **Which range (user 2026-12-17):** a band's Calibrate goes straight to step 1 of that band's own sweep
+  (the one-band slot), no list; step 1 says which band's calibration it replaces, if another's is saved
+  there. The four wide ranges are in Settings > Calibrate a range; Cancel or done there returns to Settings.
 - Presets and notices: `presets.py` and `restricted.py` (see firmware-and-flasher.md, Decisions).
 - Space comes from replacing NanoVNA-D's own interface: of a 94.6 KB build, ui.c is 16.6 KB, plot.c
   10.8 KB, measure.c 5.9 KB and vna_browser.c 1.7 KB (GCC 8 build, measured 2026-12-14).
@@ -298,7 +301,7 @@ for the F303); the 2.8" H's backlight has no control.
 1. **Home's last button is Settings,** below Smith chart (Bands, then Settings, without sweeps). Seven
    buttons fit without scrolling and stay at least 30 px tall. Without either NanoVNA function there's no
    Settings button.
-2. **Settings:** Touch calibration, Firmware update, Back (focus on the first). Back returns to Home on
+2. **Settings:** Calibrate a range (2026-12-17), Touch calibration, Firmware update, Back (focus on the first). Back returns to Home on
    Settings.
 3. **Touch calibration:** NanoVNA-D's own two crosses (the firmware's `touchcal` code), then the result is
    saved to the settings area, as NanoVNA-D's Config, Save does (never the calibration slots or the
