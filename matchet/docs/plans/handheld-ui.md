@@ -15,9 +15,11 @@ Step 3 of [firmware-and-flasher.md](firmware-and-flasher.md). The firmware is th
   LoRa/33cm 874-956 MHz, and one band (the preset's own sweep). Split from the first idea (VHF/UHF
   together, airband/marine on their own) so each range keeps its 101 points dense: 2m gets about 7.
   ADS-B and 23cm use the one-band slot.
-- **Which range (user 2026-12-17):** a band's Calibrate goes straight to step 1 of that band's own sweep
-  (the one-band slot), no list; step 1 says which band's calibration it replaces, if another's is saved
-  there. The four wide ranges are in Settings > Calibrate a range; Cancel or done there returns to Settings.
+- **Which range and slot (user 2026-12-17):** a band's Calibrate always calibrates that band's own sweep,
+  and first asks which slot to save it in: each slot with what it holds ("Slot 3: 140-150 MHz", "Slot 2:
+  empty"), the one offered being the slot that already holds this band's, else the first empty, else slot 5.
+  The four wide ranges are in Settings > Calibrate a range, each saved in its own slot; Cancel or done there
+  returns to Settings.
 - Presets and notices: `presets.py` and `restricted.py` (see firmware-and-flasher.md, Decisions).
 - Space comes from replacing NanoVNA-D's own interface: of a 94.6 KB build, ui.c is 16.6 KB, plot.c
   10.8 KB, measure.c 5.9 KB and vna_browser.c 1.7 KB (GCC 8 build, measured 2026-12-14).
