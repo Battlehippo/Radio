@@ -36,6 +36,7 @@ STYLE = """
   .two-to-one, .swr-2 { stroke: #2e7d32; stroke-dasharray: 5 4; fill: none; }
   .swr, .trace { fill: none; stroke: #1f4fa3; stroke-width: 2; }
   .swr-antenna { fill: none; stroke: #1f4fa3; stroke-width: 2; stroke-dasharray: 6 4; }
+  .swr-before, .trace-before { fill: none; stroke: #666; stroke-width: 1.5; stroke-dasharray: 3 3; }
   .best, .echo { fill: #c62828; }
   .edge, .r-50, .axis { fill: none; stroke: #888; }  /* 3.5:1 on white (WCAG 1.4.11); #999 was 2.85:1 */
   .note { fill: #2e7d32; }
@@ -51,12 +52,15 @@ STYLE = """
 
 
 def swr_svg(readings: list[Reading], band: str, standalone: bool = True, target_hz: int | None = None,
-            ham_bands: bool = False, antenna_end: list[Reading] | None = None) -> str:
+            ham_bands: bool = False, antenna_end: list[Reading] | None = None,
+            reference: list[Reading] | None = None) -> str:
     """`target_hz`: the frequency the person wants (already checked to be in the band), marked with a line.
     `ham_bands`: a sweep across several bands (`band` names what was measured), with the bands shaded.
     Otherwise it's one band's antenna, shaded where SWR is 3 or under (most built-in tuners) and 2 or
     under (no tuner), with a 3:1 line beside the 2:1 one.
-    `antenna_end`: the same sweep with the coax taken out (feedline.py), drawn dashed with a key."""
+    `antenna_end`: the same sweep with the coax taken out (feedline.py), drawn dashed with a key.
+    `reference`: an earlier sweep to compare with (compare.py), drawn in short dashes with a key; only its
+    points inside this sweep's range are drawn."""
     _need_two(readings)
     start, stop = readings[0].hz, readings[-1].hz
 
@@ -96,11 +100,15 @@ def swr_svg(readings: list[Reading], band: str, standalone: bool = True, target_
         side, anchor = (tx + 4, "start") if tx < (LEFT + RIGHT) / 2 else (tx - 4, "end")
         parts.append(f'<text class="target-label" x="{side:.2f}" y="{TOP + 4}" dominant-baseline="hanging" text-anchor="{anchor}">'
                      f'target {target_hz / 1e6:.3f}</text>')
+    if reference:
+        parts.append(_polyline("swr-before", [(x(r.hz), _swr_y(r.swr)) for r in reference if start <= r.hz <= stop]))
     if antenna_end:
         parts.append(_polyline("swr-antenna", [(x(r.hz), _swr_y(r.swr)) for r in antenna_end]))
-        # On its own line under the frequencies: beside the title, larger lettering would run into it.
-        parts.append(f'<text class="key" x="{RIGHT}" y="{H + KEY_LINE - 6}" text-anchor="end">solid: radio end, '
-                     'dashed: at the antenna</text>')
+    key = ("solid: radio end now, long dashes: at the antenna, short dashes: before" if antenna_end and reference
+           else "solid: radio end, dashed: at the antenna" if antenna_end
+           else "solid: now, dashed: before" if reference else None)
+    if key:  # on its own line under the frequencies: beside the title, larger lettering would run into it
+        parts.append(f'<text class="key" x="{RIGHT}" y="{H + KEY_LINE - 6}" text-anchor="end">{key}</text>')
     parts.append(_polyline("swr", pts))
     bx, by = pts[best]
     parts.append(f'<circle class="best" cx="{bx:.2f}" cy="{by:.2f}" r="4"/>')
@@ -109,7 +117,7 @@ def swr_svg(readings: list[Reading], band: str, standalone: bool = True, target_
     parts.append(f'<text x="{LEFT}" y="4" dominant-baseline="hanging">{escape(band)}: {what}</text>')
     low = readings[best]
     said = f"{band}: SWR from {_mhz(start)} to {_mhz(stop)} MHz, lowest {_swr_words(low.swr)} at {_mhz(low.hz)} MHz"
-    return _svg(W, H + (KEY_LINE if antenna_end else 0), parts, standalone, said)
+    return _svg(W, H + (KEY_LINE if key else 0), parts, standalone, said)
 
 
 ECHO_FLOOR_DB = -60  # the bottom of the echo plot
@@ -151,8 +159,10 @@ CABLE_KEY = ("Center: a perfect match. Edge: all comes back.",
              "a lap per half wave; loss pulls it inward.")
 
 
-def smith_svg(readings: list[Reading], standalone: bool = True, cable: bool = False) -> str:
-    """`cable`: a cable's trace, with no best-match dot and a key about its laps."""
+def smith_svg(readings: list[Reading], standalone: bool = True, cable: bool = False,
+              reference: list[Reading] | None = None) -> str:
+    """`cable`: a cable's trace, with no best-match dot and a key about its laps.
+    `reference`: an earlier sweep to compare with (compare.py), drawn dashed under this one."""
     _need_two(readings)
     pts = [_smith_xy(r.s11) for r in readings]
     best = min(range(len(readings)), key=lambda i: readings[i].swr)
@@ -162,6 +172,7 @@ def smith_svg(readings: list[Reading], standalone: bool = True, cable: bool = Fa
         f'<circle class="r-50" cx="{CX + R / 2}" cy="{CY}" r="{R / 2}"/>',  # every impedance with R = 50 ohms
         f'<line class="axis" x1="{CX - R}" y1="{CY}" x2="{CX + R}" y2="{CY}"/>',  # pure resistance, X = 0
         f'<circle class="swr-2" cx="{CX}" cy="{CY}" r="{R / 3:.4f}"/>',  # inside: SWR under 2
+        *([_polyline("trace-before", [_smith_xy(r.s11) for r in reference])] if reference else []),
         _polyline("trace", pts),
         *([] if cable else [f'<circle class="best" cx="{bx:.4f}" cy="{by:.4f}" r="4"/>']),
         # A halo in the background's color (edge-label): a cable's laps ran through these (walk-through 2026-12-17).
@@ -177,13 +188,14 @@ def smith_svg(readings: list[Reading], standalone: bool = True, cable: bool = Fa
             f"Smith chart, {span}: best match SWR {_swr_words(readings[best].swr)} at {_mhz(readings[best].hz)} MHz")
     if not standalone:  # the window shows the key as a caption under the chart (smith_key), so it wraps
         return _svg(SIZE, SIZE + JX_LINE + 4, parts, standalone, said)
-    parts += [f'<text x="10" y="{SIZE + JX_LINE + 18 * (i + 1)}">{line}</text>' for i, line in enumerate(smith_key(cable))]
-    return _svg(SIZE, SIZE + KEY, parts, standalone, said)
+    key = smith_key(cable, reference=bool(reference))
+    parts += [f'<text x="10" y="{SIZE + JX_LINE + 18 * (i + 1)}">{line}</text>' for i, line in enumerate(key)]
+    return _svg(SIZE, SIZE + KEY + 18 * (len(key) - 3), parts, standalone, said)
 
 
-def smith_key(cable: bool = False) -> list[str]:
-    """What the Smith chart's marks mean: an antenna's, or a cable's."""
-    return list(CABLE_KEY if cable else ANTENNA_KEY)
+def smith_key(cable: bool = False, reference: bool = False) -> list[str]:
+    """What the Smith chart's marks mean: an antenna's, or a cable's; and the reference's dashed trace."""
+    return [*(CABLE_KEY if cable else ANTENNA_KEY), *(["Dashed: before (the reference)."] if reference else [])]
 
 
 def _swr_y(swr: float) -> float:

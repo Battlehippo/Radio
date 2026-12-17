@@ -40,6 +40,9 @@ window.__fwBackup = {ok: true, backup: "/b/nanovna-h-backup-2.bin"};
 window.__fwRestore = {ok: true, restored: "nanovna-h-backup-1.bin", backup: "/b/nanovna-h-backup-3.bin", running: "Now running firmware 1.2.43."};
 window.__tracesAnswer = {ok: true, screen: null};
 window.__saves = 0;
+window.__keeps = 0;
+window.__clears = 0;
+window.__keepAnswer = {ok: true, reference: "40m"};
 window.__openAnswer = {ok: true, opened: null};
 window.__saveSweepAnswer = {ok: true, saved: null};
 window.__viewSaved = [];
@@ -124,6 +127,8 @@ setTimeout(() => {
     stop_bands: async () => { window.__stops++; return {ok: true}; },
     open_sweep: async (...args) => { window.__opens.push(args); return window.__openAnswer; },
     save_sweep: async () => { window.__saves++; return window.__saveSweepAnswer; },
+    keep_reference: async () => { window.__keeps++; return window.__keepAnswer; },
+    clear_reference: async () => { window.__clears++; return {ok: true, reference: null}; },
     cable: (noAntenna, vf, length, longest) => {
       window.__cableCalls.push([noAntenna, vf, length, longest]);
       if (!window.__hold) return Promise.resolve(window.__cableAnswer);

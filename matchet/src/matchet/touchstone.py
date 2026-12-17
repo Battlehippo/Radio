@@ -10,6 +10,7 @@ A file is untrusted: errors name a line number but never quote the file, and eve
 import cmath
 import math
 import re
+from pathlib import Path
 
 from matchet.s11 import NOISE
 
@@ -20,6 +21,36 @@ UNITS = {"HZ": 1, "KHZ": 1e3, "MHZ": 1e6, "GHZ": 1e9}
 FORMATS = ("RI", "MA", "DB")
 # A plain decimal number. Not float(), which also takes "nan", "inf", "infinity" and "1_000".
 _NUMBER = re.compile(r"[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?")
+
+
+# Control characters (a line break would start a line of its own in the report) and the marks that turn
+# text right to left (U+202E shows "evil\u202egpj.s1p" as "evilp1s.jpg"): a name may hold them (macOS and
+# Linux allow it), so they're shown as "?" (2a abuse cases, 2026-12-16).
+_HIDDEN = re.compile("[\x00-\x1f\x7f-\x9f\u200e\u200f\u202a-\u202e\u2066-\u2069]")
+
+
+def shown_name(name: str) -> str:
+    """A file name for a message: the person chose it, but keep it short and on its own line, as typed."""
+    name = _HIDDEN.sub("?", name)
+    return name if len(name) <= 60 else name[:57] + "..."
+
+
+def read_s1p_file(path: Path) -> list[tuple[int, complex]]:
+    """A .s1p file's (Hz, S11) points, or ValueError in one line: only .s1p, its size checked before
+    reading, text only, then read_s1p's checks. The file is only read."""
+    if path.suffix.lower() != ".s1p":
+        raise ValueError(f"Matchet opens only .s1p (one-port Touchstone) files, not {shown_name(path.suffix)}")
+    try:
+        if path.stat().st_size > MAX_BYTES:
+            raise ValueError("The file is over 1 MB: too big for a one-port sweep")
+        data = path.read_bytes()
+    except OSError as error:
+        raise ValueError(f"Couldn't open {shown_name(path.name)}: {error.strerror or error}") from None
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise ValueError(f"{shown_name(path.name)} isn't a text file") from None
+    return read_s1p(text)
 
 
 def write_s1p(points: list[tuple[int, complex]], comment: str) -> str:

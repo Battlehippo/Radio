@@ -38,7 +38,9 @@ from matchet.match import match_lines
 from matchet.report import calibration_warning, without_calibration_warning
 from matchet.report import through_coax as through_coax_lines
 from matchet.stock_screen import check_traces, stock_screen
-from matchet.touchstone import MAX_BYTES, read_s1p, write_s1p
+from matchet.compare import since_reference
+from matchet.touchstone import read_s1p_file, write_s1p
+from matchet.touchstone import shown_name as _cut_name
 from matchet import settings as saved
 
 APP_NAME = "Matchet"  # the window title (the command stays lowercase: matchet)
@@ -147,6 +149,7 @@ class Api:
         self._marker = 0  # the NanoVNA view's marker on that sweep
         self._coax = None  # the last cable check's CableResult, for See through the coax (memory only)
         self._last_band = None  # (band, readings) of the last band sweep or opened file, for Save sweep
+        self._reference = None  # (band, readings) kept to compare with (Keep as reference): memory only
         self._settings_path = settings_path  # None: nothing saved (tests and the self-test)
         self._settings = saved.load(settings_path)
         self._saving = threading.Lock()  # not _busy: the setting can change during a sweep
@@ -258,6 +261,9 @@ class Api:
         has none: it can't say how it was calibrated)."""
         band = measured.band
         self._last_band = (band, measured.readings)
+        if self._reference is not None and self._reference[0] != band:
+            self._reference = None  # another band: the reference no longer applies
+        before = self._reference and self._reference[1]
         warning = calibration_warning(band, calibrated_for) if swept else None
         report, antenna = without_calibration_warning(measured.tune), None
         if line is not None:
@@ -267,13 +273,33 @@ class Api:
         # The matching network: at the feedpoint when the coax is taken out (and some points survived)
         network = match_lines(antenna or measured.readings, measured.target_hz, at_antenna=bool(antenna))
         detail = measured.detail + "\n" + "\n".join(network) + "\n"
+        if before:  # first: after a trim, how it moved is the answer
+            report = "\n".join(since_reference(before, measured.readings)) + "\n\n" + report
         # The window's stylesheet colors the plots (its security policy blocks inline styles).
         return {"band": band, "report": report, "detail": detail,
                 "swr_svg": swr_svg(measured.readings, band, standalone=False, target_hz=measured.target_hz,
-                                   antenna_end=antenna),
-                "smith_svg": smith_svg(measured.readings, standalone=False), "smith_key": smith_key(),
+                                   antenna_end=antenna, reference=before),
+                "smith_svg": smith_svg(measured.readings, standalone=False, reference=before),
+                "smith_key": smith_key(reference=bool(before)),
                 "notice": restricted_notice(*span), "can_save": True,  # Save sweep now has something
+                "reference": self._reference and band,
                 "calibration": warning and {"band": band, "text": warning}}
+
+    def keep_reference(self) -> dict:
+        """Keep the last band sweep (or opened file) to compare later sweeps of its band with: {"ok": True,
+        "reference": band}. Not one at a time: pressed during Live, it keeps the pass on screen."""
+        if refusal := self._left_page():
+            return refusal
+        if self._last_band is None:
+            return {"ok": False, "error": "Sweep a band first: there's nothing to keep as a reference yet"}
+        self._reference = self._last_band
+        return {"ok": True, "reference": self._reference[0]}
+
+    def clear_reference(self) -> dict:
+        if refusal := self._left_page():
+            return refusal
+        self._reference = None
+        return {"ok": True, "reference": None}
 
     def save_sweep(self) -> dict:
         """Save the last band sweep (or opened file) as a .s1p file where the person chooses:
@@ -307,19 +333,7 @@ class Api:
             if not path:
                 return {"opened": None}
             path = Path(path)
-            if path.suffix.lower() != ".s1p":
-                raise ValueError(f"Matchet opens only .s1p (one-port Touchstone) files, not {_cut_name(path.suffix)}")
-            try:
-                if path.stat().st_size > MAX_BYTES:
-                    raise ValueError("The file is over 1 MB: too big for a one-port sweep")
-                data = path.read_bytes()
-            except OSError as error:
-                raise ValueError(f"Couldn't open {_cut_name(path.name)}: {error.strerror or error}") from None
-            try:
-                text = data.decode("utf-8-sig")
-            except UnicodeDecodeError:
-                raise ValueError(f"{_cut_name(path.name)} isn't a text file") from None
-            measured = file_band(read_s1p(text), target if isinstance(target, str) else None, _cut_name(path.name),
+            measured = file_band(read_s1p_file(path), target if isinstance(target, str) else None, _cut_name(path.name),
                                  antenna_length=antenna_length, names=_FIELDS, antenna_type=antenna_type,
                                  main_band=main_band)
             self._last_sweep = None  # the NanoVNA view's last screen isn't this
@@ -783,18 +797,6 @@ def _checksum(text) -> str | None:
 def _file_safe(band: str) -> str:
     """A band's name for a file name: "7.1 MHz" -> "7.1-MHz"."""
     return "".join(c if c.isalnum() or c == "." else "-" for c in band)
-
-
-# Control characters (a line break would start a line of its own in the report) and the marks that turn
-# text right to left (U+202E shows "evil\u202egpj.s1p" as "evilp1s.jpg"): a name may hold them (macOS and
-# Linux allow it), so they're shown as "?" (2a abuse cases, 2026-12-16).
-_HIDDEN = re.compile("[\x00-\x1f\x7f-\x9f\u200e\u200f\u202a-\u202e\u2066-\u2069]")
-
-
-def _cut_name(name: str) -> str:
-    """A file name for a message: the person chose it, but keep it short and on its own line, as typed."""
-    name = _HIDDEN.sub("?", name)
-    return name if len(name) <= 60 else name[:57] + "..."
 
 
 _TABLE_ROW = re.compile(r"^ +\S.*\S {2,}\S")  # indented, with a run of spaces between columns

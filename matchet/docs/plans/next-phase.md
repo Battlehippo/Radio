@@ -309,11 +309,31 @@ Pick when phase 2 is done:
 
 - **Before/after compare** (multiband-and-compare.md part B, deferred 2026-12-06): sweep, trim, sweep
   again, see both. .s1p save and open are built.
+  **Built 2026-12-17, test-first, not yet tried on an antenna:** compare.py (the move, best SWR and 2:1 width
+  before and now, over the shared range); the reference dashed on both charts with a key; `matchet BAND
+  --compare FILE` (checked before connecting); every command-line band sweep also saves its `.s1p`; the app's
+  Keep as reference and Clear reference (memory only; another band's sweep drops it; works during Live).
+  Choices made while building (my call): a move of one step or less is "no measurable change" (the best point
+  moving to its neighbor is within what the sweep can tell). The file is read with the same checks as Open
+  file (touchstone.py: RI, MA and dB, up to 1 MB and 10,001 points, which NanoVNA-Saver's files need), not
+  the stricter list in part B's criteria 6 and 7 (RI only, 256 KB, 1,001 points), so one file reader serves
+  both. Left: sweep, trim and sweep again on a real antenna.
 - **Trim estimate** on the desktop, like the handheld's Tune: "shorten about X cm" from the antenna's
   length (entered) and the dip, length change about length x (dip / target - 1). Good only near
   resonance; says so.
+  **Found already built (checked 2026-12-17):** report.py `_trim` and `_how_much` turn the "Antenna length"
+  field (or a rule-of-thumb length by antenna type) into inches and cm, per end on a dipole, "at least" at a
+  band edge, and none for a fixed antenna, a flat SWR or an end-fed's higher band; tested in test_report.py.
 - **Handheld room first:** measure the firmware's symbols (handheld-ui.md "Making room", step 1) before any
   new handheld feature.
+  **Measured 2026-12-17** (fork 9b31fe4, version 0.1.2, the build on the unit; from H.map and `nm --size-sort`):
+  89,168 of 98,304 bytes, **9,136 left**. By file: screens.c about 25.2 KB (chart_view alone 3.4 KB,
+  draw_chart_view 1.5 KB, draw_transformer_view 1.7 KB, the cable and echo views 1 KB each), NanoVNA-D's
+  main.c 11.5 KB (sweep and USB commands), controls.c 5.4 KB, the two fonts 4.1 and 4.0 KB, cable.c 2.9 KB,
+  input.c 2.7 KB, vna_math 2.6 KB, the printf 2.3 KB, software floating point about 3 KB (the STM32F072 has
+  no FPU, so it can't go). Nothing unused: the linker drops unused functions, and tune.c is the Chart's
+  maths. Biggest places to save if a feature needs room: chart_view's 3.4 KB, then the big font (kept,
+  user 2026-12-16).
 
 ## Making room (user, 2026-12-16, pulled ahead of phase 3)
 

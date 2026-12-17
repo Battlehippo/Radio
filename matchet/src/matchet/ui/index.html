@@ -71,6 +71,10 @@
       <!-- .s1p (Touchstone) files through the window's own dialogs; Save waits for a sweep to save. -->
       <button id="open-sweep" type="button" disabled>Open file…</button>
       <button id="save-sweep" type="button" disabled>Save file…</button>
+      <!-- Before/after compare (multiband-and-compare.md, part B): Python keeps the sweep in memory and compares
+           later sweeps of its band, Live included; another band's sweep drops it. -->
+      <button id="keep-reference" type="button" disabled>Keep as reference</button>
+      <button id="clear-reference" type="button" hidden>Clear reference</button>
     </form>
     <!-- The terms this tab shows, each explained; app.js fills them from Python (glossary.py, 2c). -->
     <details class="words" data-terms="SWR|Impedance (R + jX)"><summary>Words used here</summary><dl></dl></details>

@@ -124,6 +124,7 @@ svg .grid { stroke: var(--grid); }
 svg .two-to-one, svg .swr-2 { stroke: var(--good); stroke-dasharray: 5 4; fill: none; }
 svg .swr, svg .trace { fill: none; stroke: var(--trace); stroke-width: 2; }
 svg .swr-antenna { fill: none; stroke: var(--trace); stroke-width: 2; stroke-dasharray: 6 4; }
+svg .swr-before, svg .trace-before { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 3 3; }
 svg .best, svg .echo { fill: var(--best); }
 svg .edge, svg .r-50, svg .axis { fill: none; stroke: var(--muted); }
 svg .note { fill: var(--good); }

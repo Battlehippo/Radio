@@ -289,7 +289,8 @@ function show(answer) {
   $("notice").textContent = answer.ok && answer.notice ? answer.notice : "";  // text, never markup
   showScreen(answer.ok && answer.screen ? answer.screen : null);  // an error leaves nothing half drawn
   if (answer.ok && answer.band) chooseBand(answer.band);  // the band actually swept
-  if (answer.ok && answer.can_save === true) $("save-sweep").disabled = !(haveSweep = true);
+  if (answer.ok && answer.can_save === true) $("save-sweep").disabled = $("keep-reference").disabled = !(haveSweep = true);
+  if (answer.ok && answer.reference !== undefined) $("clear-reference").hidden = !answer.reference;
   showSections($("report"), answer.ok ? answer.report : "");  // Python says whether the band is calibrated
   showCalibrationWarning(answer.ok ? answer.calibration : null);
   showStart();
@@ -771,6 +772,34 @@ $("save-sweep").addEventListener("click", async () => {
     $("error").textContent = `Couldn't reach matchet's Python side: ${error}`;
   }
   $("save-sweep").disabled = !haveSweep;
+});
+
+// --- Keep as reference and Clear reference: Python holds it (memory only) and compares later sweeps of its
+// band; not locked during Live, so a pass can be kept and the next ones watched against it ---
+$("keep-reference").addEventListener("click", async () => {
+  try {
+    const answer = await window.pywebview.api.keep_reference();
+    $("error").textContent = answer.ok ? "" : answer.error;  // not show(): the report stays as it is
+    $("clear-reference").hidden = !(answer.ok && answer.reference);
+    $("status").textContent = answer.ok ? `Kept this ${answer.reference} sweep as the reference: later ` +
+      `${answer.reference} sweeps are compared with it` : "";
+  } catch (error) {
+    $("error").textContent = `Couldn't reach matchet's Python side: ${error}`;
+  }
+});
+
+$("clear-reference").addEventListener("click", async () => {
+  try {
+    const answer = await window.pywebview.api.clear_reference();
+    $("error").textContent = answer.ok ? "" : answer.error;
+    if (answer.ok) {
+      $("clear-reference").hidden = true;
+      $("keep-reference").focus();  // the pressed button is gone: keep the keyboard's place nearby
+      $("status").textContent = "Reference cleared: the next sweep isn't compared";
+    }
+  } catch (error) {
+    $("error").textContent = `Couldn't reach matchet's Python side: ${error}`;
+  }
 });
 
 // --- the NanoVNA view's four traces: channel and format, as its DISPLAY menu. Python checks the choice
