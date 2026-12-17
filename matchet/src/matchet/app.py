@@ -474,7 +474,7 @@ class Api:
             kind, ("Touchstone (*.s1p)",))
         # Restore starts in the backups folder (user 2026-12-16: it opened where the firmware was downloaded)
         where = {"directory": str(self._backups)} if kind == "backup" and self._backups.is_dir() else {}
-        chosen = self._window.create_file_dialog(webview.SAVE_DIALOG if kind == "save" else webview.OPEN_DIALOG,
+        chosen = self._window.create_file_dialog(webview.FileDialog.SAVE if kind == "save" else webview.FileDialog.OPEN,
                                                  save_filename=suggested, file_types=types, **where)
         if not chosen:
             return None
