@@ -72,6 +72,17 @@ def test_unplugged_says_disconnected_once():
     assert str(error.value).endswith("if it stayed on, set it by hand: 1.5 to 30 MHz, 101 points")
 
 
+def test_unplugged_after_the_scan_says_disconnected_first_and_once():
+    # Hand test 2026-12-17, Live on the unit: the scan finished, the put-back hit the pulled cable, and the
+    # message led with "Couldn't put the NanoVNA's sweep back (The NanoVNA disconnected …)".
+    nano = NanoVNA(UnpluggedLink({b"sweep": SETTINGS, SCAN_40M: recorded("scan_40m_11_3")}, unplug_on=RESTORE))
+    with pytest.raises(DeviceError) as error:
+        scan(nano, 7_000_000, 7_300_000, 11)
+    assert str(error.value).startswith("The NanoVNA disconnected")
+    assert str(error.value).count("disconnected") == 1
+    assert str(error.value).endswith("if it stayed on, set it by hand: 1.5 to 30 MHz, 101 points")
+
+
 def test_a_failed_restore_doesnt_hide_the_scan_error():
     # Both went wrong: report the scan's problem, and still say what to set by hand.
     nano = NanoVNA(FakeLink({b"sweep": SETTINGS, SCAN_40M: scan_reply(with_line(0, b"junk")), RESTORE: b""}),

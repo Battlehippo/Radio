@@ -13,7 +13,7 @@ NanoVNA-D 1.2.46 cmd_scan, read 2026-12-14).
 import cmath
 import re
 
-from matchet.device import DeviceError, NanoVNA
+from matchet.device import DISCONNECTED, DeviceError, NanoVNA
 from matchet.s11 import Reading, reading
 from matchet.s21 import Through, through
 
@@ -98,6 +98,9 @@ def _restore(nano: NanoVNA, settings: tuple[int, int, int], scan_error: DeviceEr
         settings_text = f"{start / 1e6:g} to {stop / 1e6:g} MHz, {points} points"
         if scan_error is not None and str(restore_error) == str(scan_error):  # unplugged: one cause, said once
             by_hand = f"Its sweep wasn't put back: if it stayed on, set it by hand: {settings_text}"
+        elif scan_error is None and str(restore_error) == DISCONNECTED:  # pulled after the scan finished
+            raise DeviceError(f"{restore_error}\nIts sweep wasn't put back: if it stayed on, set it by hand: "
+                              f"{settings_text}") from None
         else:
             by_hand = f"Couldn't put the NanoVNA's sweep back ({restore_error}); set it by hand: {settings_text}"
         if scan_error is not None:
