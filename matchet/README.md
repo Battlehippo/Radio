@@ -81,6 +81,8 @@ Plug in the NanoVNA. The header says **NanoVNA connected** when Matchet has foun
 
 **Not found?** If the header says no NanoVNA was found, it lists your USB serial ports under **Is your NanoVNA one of these?** To see which port is the NanoVNA, unplug it and plug it back in. Choose only the NanoVNA: commands sent to a radio's cable could change the radio's settings. Also check that the USB cable carries data; a charge-only cable leaves the NanoVNA invisible.
 
+**Known limits:** on a Mac, the app's memory grows the longer **Live** runs, about 7 MB a minute (measured 2026-12-17), and stopping Live doesn't give it back. Quitting and reopening Matchet does. The cause is in the libraries the window is built on (macOS's WebKit keeps every answer pywebview hands it), not in your sweeps. Not yet measured on Windows or Linux.
+
 ## Using the command line
 
 The same measurements without the window. To install it, see [Run from source](docs/development.md#run-from-source).
