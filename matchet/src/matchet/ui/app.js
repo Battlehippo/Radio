@@ -210,6 +210,8 @@ $("port-forget").addEventListener("click", async () => {
 async function ask(call) {
   try {
     const answer = await call();
+    // Live's button turning back is easy to miss: say Live stopped (hand test 2026-12-17).
+    if (live && !answer.ok) answer.error = `Live stopped: ${answer.error}`;
     show(answer);
     return answer.ok;
   } catch (error) {
@@ -689,6 +691,8 @@ $("cal-controls").addEventListener("submit", async (event) => {
       calDoneBoth = $("cal-both").checked;
       calStep = answer.next || "open";
       if (!answer.next) $("cal-no-antenna").checked = false;  // confirmed afresh for the next calibration
+    } else if (answer.next === "open") {
+      calStep = "open";  // the NanoVNA lost the earlier steps (switched off and on): start over
     }
   } catch (error) {
     $("error").textContent = `Couldn't reach matchet's Python side: ${error}`;

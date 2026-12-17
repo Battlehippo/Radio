@@ -58,6 +58,8 @@ CAL_ORDER_BOTH = (*CAL_ORDER, "isoln", "thru")
 # A calibration step answers only after the NanoVNA has swept the standard once, at 100 Hz
 # bandwidth or narrower (hugen79/NanoVNA-H cal_collect, read 2026-11-15): slower than a reply.
 CAL_STEP_TIMEOUT_S = 20.0
+CAL_START_AGAIN = ("The NanoVNA no longer holds this calibration's earlier steps: it was switched off and on, "
+                   "or calibrated on its own screen, since the open. Start again with the open standard.")
 
 
 def is_app_page(url, page: Path = PAGE) -> bool:
@@ -621,6 +623,15 @@ class Api:
                         self._cal_unfinished = True  # from here until `cal done`, even if `reset` fails partway
                         self._calibrated_band = None
                         nano.ask("cal", "reset")
+                    else:
+                        # Switched off and on since the open, the NanoVNA holds its saved calibration
+                        # instead, and its `cal done` would accept the rest without a word (NanoVNA-D
+                        # main.c cal_done; hand test 2026-12-17). `cal` alone lists what it holds.
+                        held = " ".join(nano.ask("cal")).split()
+                        if "cal'ed" in held or not set(order[:order.index(step)]) <= set(held):
+                            self._calibration = None
+                            self._cal_unfinished = "cal'ed" not in held
+                            return {"ok": False, "next": "open", "error": CAL_START_AGAIN}
                     nano.ask("cal", step, timeout_s=CAL_STEP_TIMEOUT_S)
                     if step == order[-1]:
                         nano.ask("cal", "done")
