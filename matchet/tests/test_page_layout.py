@@ -58,8 +58,7 @@ def test_the_reports_first_line_is_the_headline(page: Page):
     expect(headline).to_have_text("40m: 7.000-7.300 MHz, 101 points")  # the fake's first line, once
     size = lambda sel: page.evaluate(f"parseFloat(getComputedStyle(document.querySelector('{sel}')).fontSize)")
     assert size("#report .headline") >= 1.3 * size("body")
-    family = page.evaluate("getComputedStyle(document.querySelector('#report .headline')).fontFamily")
-    assert "monospace" not in family
+
 
 
 def test_an_error_leaves_no_headline(page: Page):
@@ -126,7 +125,9 @@ def test_the_sweep_options_come_before_the_band_buttons_that_use_them(page: Page
 
 FITS = """e => { const style = getComputedStyle(e), c = document.createElement("canvas").getContext("2d");
   c.font = `${style.fontSize} ${style.fontFamily}`;
-  const room = e.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  // From the box, not clientWidth: Chromium's clientWidth for a text field already leaves out its padding.
+  const room = e.getBoundingClientRect().width - ["borderLeftWidth", "borderRightWidth", "paddingLeft", "paddingRight"]
+    .reduce((sum, side) => sum + parseFloat(style[side]), 0);
   return c.measureText(e.placeholder).width <= room; }"""
 
 
@@ -195,3 +196,25 @@ def test_through_the_coax_the_swr_charts_key_still_fits(page: Page):
     page.get_by_role("button", name="40m", exact=True).first.click()
     labels = page.evaluate(LABELS, "#swr")
     assert labels["inside"] and labels["overlaps"] == 0, labels
+
+
+def test_the_smith_labels_halo_is_the_charts_background(page: Page):
+    page.add_init_script(FAKE_API)
+    page.goto(PAGE)
+    page.evaluate("""document.getElementById('smith').innerHTML =
+        '<svg viewBox="0 0 10 10"><text class="edge-label">short</text></svg>'""")
+    label = page.locator("#smith text.edge-label")
+    style = label.evaluate("e => { const s = getComputedStyle(e); return [s.paintOrder, s.stroke]; }")
+    panel = page.locator("#smith").evaluate("e => getComputedStyle(e).backgroundColor")
+    assert style[0].startswith("stroke") and style[1] == panel
+
+
+@pytest.mark.parametrize("tab", ["Antenna", "Cable", "Balun"])
+def test_no_field_runs_past_the_tools_column(page: Page, tab):
+    # The monospace look (2026-12-17): the antenna length field ran into the result column.
+    opened(page, DEFAULT)
+    page.get_by_role("tab", name=tab).click()
+    right = page.locator("#tools-column").evaluate("e => e.getBoundingClientRect().right")
+    for field in page.locator("[role=tabpanel]:not([hidden]) :is(input, select, button)").all():
+        if field.is_visible():
+            assert field.evaluate("e => e.getBoundingClientRect().right") <= right + 0.5, field.get_attribute("id")

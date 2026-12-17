@@ -58,9 +58,16 @@ jobs:
           echo "$RUNNER_TEMP/gcc-arm-none-eabi-8-2018-q4-major/bin" >> "$GITHUB_PATH"
       - name: Build Matchet's firmware
         working-directory: fork
-        run: make TARGET=F072 MATCHET_UI=1 BUILDDIR=build-matchet -j"$(nproc)"
+        # Home's title shows the version (user 2026-12-17): matchet-v0.1.2 is 0.1.2, matchet-v0.2.0-beta.3 is
+        # 0.2.0b3 (the title line is short; no short form for alpha or rc, so those stop here).
+        run: |
+          [[ "$TAG" =~ ^matchet-v([0-9]+\.[0-9]+\.[0-9]+)(-beta\.([0-9]+))?$ ]] \
+            || { echo "::error::$TAG: the firmware's title shows a release or a beta only (0.1.2, 0.2.0b3)"; exit 1; }
+          version="${BASH_REMATCH[1]}${BASH_REMATCH[3]:+b${BASH_REMATCH[3]}}"
+          make TARGET=F072 MATCHET_UI=1 BUILDDIR=build-matchet MATCHET_VERSION="$version" -j"$(nproc)"
         env:
           SOURCE_DATE_EPOCH: "1755463033"
+          TAG: ${{ github.ref_name }}  # through env, as every value here
       - name: It fits the program area and is for the 2.8" H
         working-directory: fork/build-matchet
         env:

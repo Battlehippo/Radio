@@ -279,7 +279,10 @@ def test_explanation_lines_are_shown_dimmer_than_the_answers(app: Page):
     expect(report).to_contain_text("40m: best match SWR 1.20")
     explain = report.locator(".explain")
     expect(explain).to_have_count(1)
-    expect(explain).to_have_text("  SWR says how well it matches")
+    # Indented by the page, not by spaces: in the body font two spaces showed as a stray gap (walk-through
+    # 2026-12-17).
+    expect(explain).to_have_text("SWR says how well it matches")
+    assert explain.evaluate("e => parseFloat(getComputedStyle(e).paddingLeft)") > 0
     color = "(el) => getComputedStyle(el).color"
     assert explain.evaluate(color) != report.evaluate(color)
 
@@ -287,7 +290,7 @@ def test_explanation_lines_are_shown_dimmer_than_the_answers(app: Page):
 def test_an_explanation_line_with_markup_is_still_text(app: Page):
     app.evaluate('window.__answer = {ok: true, report: "  <img src=x onerror=alert(1)>", swr_svg: "", smith_svg: ""}')
     app.get_by_role("button", name="Sweep").click()
-    expect(app.locator("#report .explain")).to_have_text("  <img src=x onerror=alert(1)>")
+    expect(app.locator("#report .explain")).to_have_text("<img src=x onerror=alert(1)>")
     expect(app.locator("#report img")).to_have_count(0)
 
 
@@ -380,6 +383,20 @@ def warning(app):
     return app.get_by_role("region", name="Calibration warning")
 
 
+def test_the_warning_is_one_line_with_why_folded(app: Page):
+    # User 2026-12-17: the warning stays above the answer, slimmer: its first line and the buttons show,
+    # the explanation is folded under "Why?" so the answer moves up.
+    app.evaluate(UNKNOWN)
+    band_button(app, "40m").click()
+    expect(warning(app).locator("#cal-warning-text")).to_have_text("Calibration unknown: these numbers may be off.")
+    why = warning(app).locator("details")
+    expect(why.locator("summary")).to_have_text("Why?")
+    expect(app.get_by_text("The NanoVNA doesn't report what it's calibrated for.")).to_be_hidden()
+    why.locator("summary").click()
+    expect(app.get_by_text("The NanoVNA doesn't report what it's calibrated for.")).to_be_visible()
+    expect(warning(app).get_by_role("button", name="Calibrate for 40m")).to_be_visible()
+
+
 def test_an_uncovered_calibration_shows_a_warning_above_the_result(app: Page):
     app.evaluate(UNKNOWN)
     band_button(app, "40m").click()
@@ -456,23 +473,52 @@ def test_an_off_check_says_to_tick_the_box_and_goes_quiet_once_ticked(app: Page,
     expect(check).to_have_accessible_description("")
 
 
-# --- the result's font (review 2026-12-16): prose reads in the body font; band tables line up ------
+# --- the look (user 2026-12-17): a command line, monospace everywhere; band tables line up --------
 
 MONO = "e => /mono|menlo|consolas/i.test(getComputedStyle(e).fontFamily)"
+NEON = "rgb(57, 255, 20)"  # #39ff14
 
 
-def test_one_bands_result_reads_in_the_body_font(app: Page):
+def test_everything_reads_in_a_monospace_font(app: Page):
     band_button(app, "40m").click()
     expect(app.locator("#report")).to_contain_text("101 points")
-    assert app.locator("#report").evaluate(MONO) is False
+    for selector in ("body", "#report", "#report .headline", "button", "select", "input", "h1"):
+        assert app.locator(selector).first.evaluate(MONO) is True, selector
 
 
-def test_several_bands_keep_their_columns_lined_up(ready: Page):
+def test_green_marks_what_you_can_press_and_what_is_chosen(app: Page):
+    background = "e => getComputedStyle(e).backgroundColor"
+    assert app.get_by_role("tab", name="Antenna").evaluate(background) == NEON  # the selected tab
+    band_button(app, "40m").click()
+    expect(app.locator("#report")).to_contain_text("101 points")
+    assert band_button(app, "40m").evaluate(background) == NEON  # the pressed band
+    assert app.get_by_role("button", name="Sweep").evaluate(background) == NEON  # the main action
+    assert app.locator("#live").evaluate("e => getComputedStyle(e).borderColor") == NEON  # a second button: outlined
+
+
+def test_the_window_stays_dark_whatever_the_system_mode(app: Page):
+    for scheme in ("light", "dark"):
+        app.emulate_media(color_scheme=scheme)
+        rgb = app.locator("body").evaluate("e => getComputedStyle(e).backgroundColor")
+        assert sum(map(int, re.findall(r"\d+", rgb)[:3])) < 60, f"{scheme}: {rgb}"
+
+
+def test_table_rows_keep_their_columns_lined_up(ready: Page):
+    # Walk-through 2026-12-17: whole reports in the fixed-width font read as a terminal dump. Only rows
+    # with columns (a run of spaces between them) keep it, unwrapped; separator lines become a rule.
+    ready.evaluate('window.__bandsAnswer = {...window.__bandsAnswer, report: "2 bands: no tuner needed.\\n\\n'
+                   'Band   Best match    SWR\\n40m    7.150 MHz     1.20\\n'
+                   '  A long explanation that reads as prose.\\n=====\\n20m: best match SWR 1.3"}')
     ready.get_by_label(MULTI).check()
     ready.get_by_role("button", name="All HF").click()
     ready.get_by_role("button", name="Sweep").click()
-    expect(ready.locator("#report")).to_contain_text("2 bands")
-    assert ready.locator("#report").evaluate(MONO) is True
+    report = ready.locator("#report")
+    expect(report).to_contain_text("2 bands")
+    rows = report.locator(".row")
+    expect(rows).to_have_text(["Band   Best match    SWR", "40m    7.150 MHz     1.20"])
+    assert rows.first.evaluate(MONO) is True
+    assert rows.first.evaluate("e => getComputedStyle(e).whiteSpace") == "pre"
+    expect(report).not_to_contain_text("=====")
 
 
 # --- the Smith chart's key: a caption that wraps (user 2026-12-16, charts side by side) --------------
@@ -1358,7 +1404,7 @@ def test_opening_more_detail_shows_it_and_tells_python(app: Page):
     app.get_by_role("button", name="Sweep").click()
     app.get_by_text(MORE).click()
     expect(app.locator("#detail-text")).to_contain_text("What the NanoVNA measured: 101 frequencies")
-    expect(app.locator("#detail-text .explain")).to_have_text("  At each one it sent a tiny test signal\n")  # dimmer
+    expect(app.locator("#detail-text .explain")).to_have_text("At each one it sent a tiny test signal")  # dimmer
     app.get_by_text(MORE).click()
     expect(app.locator("#detail-text")).to_be_hidden()
     app.wait_for_function("window.__detailSaved.length === 2")
@@ -1683,3 +1729,91 @@ def test_through_loss_sends_the_radios_power(app: Page):
     app.get_by_label("What to test").select_option("Choke")
     expect(app.get_by_label("Radio power (W)")).to_be_hidden()
 
+
+
+@pytest.mark.parametrize("width", [1100, 900, 700, 480])
+def test_each_band_box_stays_on_the_line_of_its_name(page: Page, width):
+    # Walk-through 2026-12-17: at 1100 px the line broke between a box and its name ("☐" / "70cm"), with
+    # Python's whole band list (the fake's six never fill a line).
+    from matchet.app import Api
+    page.add_init_script(FAKE_API.replace('bands: async () => ["160m", "80m", "40m", "20m", "2m", "70cm"]',
+                                          f"bands: async () => {json.dumps(Api(connect=None).bands())}"))
+    page.set_viewport_size({"width": width, "height": 900})
+    page.goto(PAGE)
+    expect(page.get_by_role("button", name="Sweep")).to_be_enabled()
+    page.get_by_label(MULTI).check()
+    labels = page.locator("#band-boxes label")
+    assert labels.count() > 10
+    for label in labels.all():
+        box, whole = label.locator("input").bounding_box(), label.bounding_box()
+        assert whole["height"] < 2 * box["height"] + 8, f"{label.inner_text()!r} wraps at {width} px"
+
+
+
+SEVERAL = ('window.__bandsAnswer = {...window.__bandsAnswer, '
+           'report: "2 bands: no tuner needed on 40m and 20m.\\n\\nBand   Best match\\n40m    7.150 MHz\\n'
+           '\\n=====\\n40m: best match SWR 1.20 at 7.150 MHz\\nNo trim needed.\\n'
+           '\\n=====\\n20m: best match SWR 1.30 at 14.175 MHz\\n  Explained.", '
+           'swr_svg: \'<svg viewBox="0 0 100 50"><rect width="100" height="50"/></svg>'
+           '<svg viewBox="0 0 100 50"><rect width="100" height="50"/></svg>\'};')
+
+
+def test_several_bands_fold_each_bands_section_under_its_headline(ready: Page):
+    # Walk-through 2026-12-17: nine bands' sections in full made a very long page. The summary stays
+    # open; each band's section folds under its own headline.
+    ready.evaluate(SEVERAL)
+    ready.get_by_label(MULTI).check()
+    ready.get_by_role("button", name="All HF").click()
+    ready.get_by_role("button", name="Sweep").click()
+    report = ready.locator("#report")
+    expect(report.locator(".row").first).to_be_visible()  # the summary table, open
+    sections = report.locator("details")
+    expect(sections.locator("summary")).to_have_text(["40m: best match SWR 1.20 at 7.150 MHz",
+                                                      "20m: best match SWR 1.30 at 14.175 MHz"])
+    expect(ready.get_by_text("No trim needed.")).to_be_hidden()
+    sections.first.locator("summary").click()
+    expect(ready.get_by_text("No trim needed.")).to_be_visible()
+    expect(sections.nth(1).locator(".explain")).to_have_text("Explained.")
+
+
+def test_several_bands_charts_sit_side_by_side_across_the_column(ready: Page):
+    ready.evaluate(SEVERAL)
+    ready.get_by_label(MULTI).check()
+    ready.get_by_role("button", name="All HF").click()
+    ready.get_by_role("button", name="Sweep").click()
+    charts = ready.locator("#swr svg")
+    expect(charts).to_have_count(2)
+    first, second = charts.nth(0).bounding_box(), charts.nth(1).bounding_box()
+    assert abs(first["y"] - second["y"]) < 1 and second["x"] > first["x"]  # one row at 1100 px
+    column = ready.locator(".plots").bounding_box()
+    grid = ready.locator("#swr").bounding_box()
+    assert grid["width"] > 0.9 * column["width"]  # the whole column, not the SWR chart's half
+
+
+def test_the_calibration_step_shows_large_in_the_result_column(app: Page):
+    # Walk-through 2026-12-17: the step was small text on the left, the right half empty. It shows there,
+    # large, on the Calibrate tab only, and a screen reader hears each new step.
+    calibrate_tab(app)
+    app.get_by_label("Band to calibrate").select_option("40m")
+    step = app.locator("#cal-instruction")
+    expect(step).to_contain_text("Step 1 of 3")
+    assert step.evaluate("e => !!e.closest('#result-column')")
+    tools = app.locator("#tools-column").bounding_box()
+    assert step.bounding_box()["x"] >= tools["x"] + tools["width"]
+    size = "e => parseFloat(getComputedStyle(e).fontSize)"
+    assert step.evaluate(size) >= 1.15 * app.locator("body").evaluate(size)
+    expect(app.get_by_role("region", name="Calibration step")).to_have_attribute("aria-live", "polite")
+    app.get_by_role("tab", name="Antenna").click()
+    expect(step).to_be_hidden()
+
+
+def test_long_lines_wrap_inside_the_report_box(app: Page):
+    # After the 2026-12-17 change to the body font the boxes stopped wrapping (a <pre>'s default), and
+    # lines ran off the right edge. Only table rows may scroll sideways.
+    long = "word " * 120
+    app.evaluate(f'window.__answer = {{...window.__answer, report: "40m: headline\\n{long}\\n  {long}", '
+                 f'detail: "What it measured\\n  {long}"}}')
+    band_button(app, "40m").click()
+    app.get_by_text(MORE).click()
+    for box in ("#report", "#detail-text"):
+        assert app.locator(box).evaluate("e => e.scrollWidth <= e.clientWidth + 1"), f"{box} runs off the edge"

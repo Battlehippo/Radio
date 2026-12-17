@@ -290,15 +290,14 @@ function show(answer) {
   showScreen(answer.ok && answer.screen ? answer.screen : null);  // an error leaves nothing half drawn
   if (answer.ok && answer.band) chooseBand(answer.band);  // the band actually swept
   if (answer.ok && answer.can_save === true) $("save-sweep").disabled = !(haveSweep = true);
-  showLines($("report"), answer.ok ? answer.report : "", true);  // Python says whether the band is calibrated
-  // One band's result is prose: the body font reads better. Several bands, a cable and a balun have tables.
-  $("report").classList.toggle("prose", Boolean(answer.ok && answer.band));
+  showSections($("report"), answer.ok ? answer.report : "");  // Python says whether the band is calibrated
   showCalibrationWarning(answer.ok ? answer.calibration : null);
   showStart();
   showLines($("detail-text"), answer.ok ? answer.detail || "" : "");  // only a band sweep has detail
   $("detail").hidden = !(answer.ok && answer.detail);
   // The SVG comes from matchet's own plot code, not from the NanoVNA or anything typed.
   $("swr").innerHTML = answer.ok ? answer.swr_svg || "" : "";  // a cable has no SWR plot
+  $("swr").classList.toggle("several", $("swr").querySelectorAll("svg").length > 1);  // a grid, one per band
   $("smith").innerHTML = answer.ok ? answer.smith_svg || "" : "";  // a transformer has no Smith chart
   // Its key as a caption under it, so it wraps at any width (user 2026-12-16). Text, never markup.
   if (answer.ok && answer.smith_svg && Array.isArray(answer.smith_key)) {
@@ -341,7 +340,11 @@ function showStart() {
 function showCalibrationWarning(warning) {
   const shown = Boolean(warning && typeof warning.text === "string" && typeof warning.band === "string");
   $("cal-warning").hidden = !shown;
-  showLines($("cal-warning-text"), shown ? warning.text : "");
+  // One line to read, the rest under "Why?" (user 2026-12-17: slimmer, so the answer moves up).
+  const [first, ...rest] = shown ? warning.text.replace(/\n$/, "").split("\n") : [""];
+  $("cal-warning-text").textContent = first;  // text, never markup
+  showLines($("cal-warning-more"), rest.join("\n"));
+  $("cal-warning-why").hidden = rest.length === 0;
   $("cal-warning-calibrate").textContent = shown ? `Calibrate for ${warning.band}` : "";  // text, never markup
   $("cal-warning-calibrate").dataset.band = shown ? warning.band : "";
 }
@@ -403,13 +406,36 @@ function showScreen(screen) {
 // The report is plain text. Lines starting with two spaces explain (report.py's convention) and are
 // shown dimmer, so the answers stand out; with `headline`, the first line (the answer) is shown large
 // (docs/plans/ui-review.md). Each line goes in as text, never markup.
+// Several bands' report: the summary, then each band's section after a line of "=". The summary shows;
+// each band's section folds under its headline (walk-through 2026-12-17: nine bands made a very long page).
+function showSections(element, text) {
+  const [summary, ...sections] = text ? text.replace(/\n$/, "").split(/\n=+\n/) : [""];
+  showLines(element, summary, true);
+  for (const section of sections) {
+    const [headline, ...rest] = section.replace(/^\n+/, "").split("\n");
+    const details = document.createElement("details");
+    const title = document.createElement("summary");
+    title.textContent = headline;  // text, never markup
+    const body = document.createElement("div");
+    showLines(body, rest.join("\n"));
+    details.append(title, body);
+    element.append(details);
+  }
+}
+
+// Python sends lines (flowed: app.py flowing). A row of columns (a run of spaces between them) keeps the
+// fixed-width font and its spacing; a line of "=" is a rule; an explanation (two-space indent) is indented
+// by the page, dimmer; the rest reads in the body font (walk-through 2026-12-17).
+const ROW = /\S {2,}\S/;
 function showLines(element, text, headline = false) {
-  const lines = text ? text.split("\n") : [];
+  const lines = text ? text.replace(/\n$/, "").split("\n") : [];
   element.replaceChildren(...lines.map((line, i) => {
     const span = document.createElement("span");
-    if (line.startsWith("  ")) span.className = "explain";
+    if (/^=+$/.test(line)) span.className = "rule";
+    else if (ROW.test(line.trim())) span.className = "row";
+    else if (line.startsWith("  ")) span.className = "explain";
     else if (headline && i === 0 && line) span.className = "headline";
-    span.textContent = line + "\n";
+    if (span.className !== "rule") span.textContent = span.className === "row" ? line : line.trim();  // text, never markup
     return span;
   }));
 }
@@ -509,9 +535,12 @@ function selectTab(tab) {
     each.tabIndex = selected ? 0 : -1;  // roving tabindex: Tab reaches only the selected tab
     $(each.getAttribute("aria-controls")).hidden = !selected;
   }
-  $("nanovna-view-option").hidden = tab === $("tab-firmware");  // nothing to draw while installing
+  // Only a band sweep draws the NanoVNA screen (app.py _view): elsewhere the box would do nothing.
+  const antenna = tab === $("tab-antenna");
+  $("cal-now").hidden = tab !== $("tab-calibrate");
+  $("nanovna-view-option").hidden = !antenna;
   showConnection();  // the Firmware tab words a missing NanoVNA differently
-  $("traces").hidden = tab === $("tab-firmware") || !$("nanovna-view").checked;
+  $("traces").hidden = !antenna || !$("nanovna-view").checked;
   // A band's results aren't this cable's (or the other way round), and the boxes are confirmed afresh.
   show({ ok: true, report: "", smith_svg: "" });
   $("no-antenna").checked = $("balun-no-antenna").checked = false;

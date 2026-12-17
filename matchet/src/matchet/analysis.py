@@ -54,6 +54,11 @@ class Summary:
     level: bool
 
 
+def width_text(width_hz: float) -> str:
+    """A bandwidth in words: kHz under 1 MHz, MHz from there ("17399 kHz" read badly, walk-through 2026-12-17)."""
+    return f"{width_hz / 1e6:.2f} MHz" if width_hz >= 1e6 else f"{width_hz / 1e3:.0f} kHz"
+
+
 def summarize(readings: list[Reading], target_hz: int) -> Summary:
     if len(readings) < 2:
         raise ValueError("A summary needs at least 2 readings")

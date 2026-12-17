@@ -432,3 +432,11 @@ def test_up_to_five_crossings_are_still_listed():
     _, detail = report_parts(summarize(readings, target_hz=7_150_000), "40m")
     line = next(l for l in detail.split("\n") if l.startswith("X = 0 at"))
     assert line.count(",") == 4 and "points from" not in line  # 5 sign changes, each one named
+
+
+def test_a_bandwidth_over_1_mhz_is_given_in_mhz():
+    # Walk-through 2026-12-17: Airband's 2:1 bandwidth read "(17399 kHz)".
+    wide = report(summarize(antenna(122_500_000, 8_700_000, start=108_000_000, stop=137_000_000),
+                            target_hz=122_500_000), "Airband")
+    assert "(17.40 MHz)" in wide and "17400 kHz" not in wide and "17399 kHz" not in wide
+    assert "(120 kHz)" in text(7_150_000)  # under 1 MHz: still kHz

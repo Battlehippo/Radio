@@ -155,7 +155,6 @@
       <label><input id="cal-both" type="checkbox"> Both ports</label>
       <button id="cal-step" type="submit" disabled>Measure open</button>  <!-- needs a band and Python -->
     </form>
-    <p id="cal-instruction" class="instruction"></p>
     <p id="cal-partway" class="hint" hidden></p>  <!-- during short and load: how to stop partway -->
     <p id="cal-hint" class="hint">Calibrating shows the NanoVNA what its own connector and cable look like, so it can
       take them out of every measurement. Use the calibration kit that came with it (open, short and 50-ohm load),
@@ -203,6 +202,8 @@
   <fieldset id="traces" hidden><legend>NanoVNA traces</legend></fieldset>
   <!-- Before the first sweep on the Antenna tab: what to do (review 2026-12-16). app.js fills it. -->
   <section id="start" aria-label="Getting started" hidden><p id="start-text"></p></section>
+  <!-- The Calibrate tab's current step, large where the results go (walk-through 2026-12-17). -->
+  <section id="cal-now" aria-label="Calibration step" aria-live="polite" hidden><p id="cal-instruction"></p></section>
   <main>
     <div class="plots">
       <figure id="swr" aria-label="SWR across the band"></figure>
@@ -210,7 +211,8 @@
     </div>
     <!-- Above the result when the calibration doesn't cover the band (Python's calibration_warning). -->
     <section id="cal-warning" aria-label="Calibration warning" hidden>
-      <pre id="cal-warning-text"></pre>
+      <p id="cal-warning-text"></p>
+      <details id="cal-warning-why"><summary>Why?</summary><div id="cal-warning-more"></div></details>
       <p><button id="cal-warning-calibrate" type="button"></button>
         <button id="cal-warning-say" type="button">Say what it's calibrated for</button></p>
     </section>

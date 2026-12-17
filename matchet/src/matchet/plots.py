@@ -46,6 +46,7 @@ STYLE = """
   .under-3 { fill: #9c5c00; fill-opacity: 0.12; }
   .three-to-one { stroke: #9c5c00; stroke-dasharray: 5 4; fill: none; }
   .note-3 { fill: #9c5c00; }
+  text.edge-label { paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }
 """
 
 
@@ -163,8 +164,9 @@ def smith_svg(readings: list[Reading], standalone: bool = True, cable: bool = Fa
         f'<circle class="swr-2" cx="{CX}" cy="{CY}" r="{R / 3:.4f}"/>',  # inside: SWR under 2
         _polyline("trace", pts),
         *([] if cable else [f'<circle class="best" cx="{bx:.4f}" cy="{by:.4f}" r="4"/>']),
-        f'<text x="{CX - R + 4}" y="{CY - 6}" text-anchor="start">short</text>',
-        f'<text x="{CX + R - 4}" y="{CY - 6}" text-anchor="end">open</text>',
+        # A halo in the background's color (edge-label): a cable's laps ran through these (walk-through 2026-12-17).
+        f'<text class="edge-label" x="{CX - R + 4}" y="{CY - 6}" text-anchor="start">short</text>',
+        f'<text class="edge-label" x="{CX + R - 4}" y="{CY - 6}" text-anchor="end">open</text>',
         # Hung from the top edge, and the bottom one a line lower than the circle: lettering the window
         # enlarges (side by side, user 2026-12-16) grows into the margins, not off the chart.
         f'<text x="{CX}" y="5" dominant-baseline="hanging" text-anchor="middle">+jX (inductive)</text>',

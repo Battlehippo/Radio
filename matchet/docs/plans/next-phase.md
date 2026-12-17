@@ -288,7 +288,24 @@ Done 2026-12-16 (tests/test_page_a11y.py, test_plots.py, test_contrast.py):
 
 ## Phase 3: features
 
-**(user)** Pick when phase 2 is done:
+**(user 2026-12-17)** Phase 3 became cleanup first; the features below wait for later.
+
+**Done 2026-12-17, cleanup (0.1.2):** a task walk-through (every tab, light and dark, simulated NanoVNA)
+found 9 things, all fixed test-first: report text flows as paragraphs in the app (the CLI's lines unchanged)
+with table rows kept in columns; several bands fold each band's section under its headline, charts in a
+grid; the calibration warning one line with "Why?" folded; band boxes never part from their names; the
+NanoVNA screen box only on the Antenna tab; Smith labels haloed; bandwidths over 1 MHz in MHz; the
+calibration step large in the result column.
+
+**Done 2026-12-17, a command line's look (user):** the app always dark (no light mode), monospace
+(Menlo, Consolas, DejaVu Sans Mono), neon green #39ff14 for what you press, what's chosen and the trace,
+cyan for "good", amber 3:1, red best match; every color WCAG AA on both backgrounds (test_contrast.py).
+Saved chart files stay on white with their old colors (neon green can't be read on white). The handheld:
+selection neon green with black text, buttons dark green, charts cyan (no blue); Home's title says
+"Matchet 0.1.2" (the release passes MATCHET_VERSION; other builds "dev"). Fork 95cbd04, built for the
+unit 2026-12-17.
+
+Pick when phase 2 is done:
 
 - **Before/after compare** (multiband-and-compare.md part B, deferred 2026-12-06): sweep, trim, sweep
   again, see both. .s1p save and open are built.
