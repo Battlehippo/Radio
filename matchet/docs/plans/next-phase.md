@@ -302,7 +302,7 @@ calibration step large in the result column.
 cyan for "good", amber 3:1, red best match; every color WCAG AA on both backgrounds (test_contrast.py).
 Saved chart files stay on white with their old colors (neon green can't be read on white). The handheld:
 selection neon green with black text, buttons dark green, charts cyan (no blue); Home's title says
-"Matchet 0.1.2" (the release passes MATCHET_VERSION; other builds "dev"). A band's Calibrate goes straight to its own sweep; the wide ranges are in Settings. Fork bd8584c, flashed on the
+"Matchet 0.1.2" (the release passes MATCHET_VERSION; other builds "dev"). A band's Calibrate calibrates its own sweep, into a slot you choose (each shown with what it holds); the wide ranges are in Settings. Fork 3035860, built for the
 unit 2026-12-17.
 
 Pick when phase 2 is done:
