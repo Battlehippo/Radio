@@ -1,19 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <!-- Matchet's icon (match + hatchet): an SWR trace that steps down into the dip a trim at a
-       time, the way you sweep, cut and sweep again, then climbs out smoothly. The orange dot is
-       the match. (Hatchet versions were tried 2026-12-15; the user kept this one.) Three bold steps, no graticule, so it still reads at 16 px. Rendered to the app
-       icons by packaging/make_icons.py. -->
-  <defs>
-    <linearGradient id="screen" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#1b2a38"/>
-      <stop offset="1" stop-color="#0a1117"/>
-    </linearGradient>
-  </defs>
+  <!-- Matchet's icon: the letter M drawn as an SWR curve, its middle V the dip, the cyan dot the
+       match. In the app's command-line look (black, neon green #39ff14, cyan #22d3ee for good).
+       Concept A of round 4, chosen 2026-12-19 "for now"; it replaced the stepped yellow dip (B3), which
+       predated the green look. Rendered to the app icons by packaging/make_icons.py. -->
   <!-- macOS icon grid: an 824-px body centred in 1024, corner radius about 185 -->
-  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#screen)"/>
-  <!-- the SWR trace: stepped descent on the left, smooth rise on the right -->
-  <path d="M160 260 H280 V390 H400 V520 H512 V650 C 620 650 680 260 864 260" fill="none"
-        stroke="#f7c531" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/>
-  <!-- the match -->
-  <circle cx="512" cy="680" r="70" fill="#ff6a2b"/>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#070b07" stroke="#1d3a1a" stroke-width="6"/>
+  <path d="M230 790 V270 C390 270 440 660 512 660 C584 660 634 270 794 270 V790" fill="none"
+        stroke="#39ff14" stroke-width="72" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="512" cy="660" r="62" fill="#22d3ee"/>
 </svg>
