@@ -37,6 +37,12 @@ def since_reference(before: list[Reading], now: list[Reading]) -> list[str]:
         if best.swr > NOTHING_SWR:
             return [f"Since the reference: no best match to compare: {which} reads SWR over 10 everywhere.",
                     *where, FAIR]
+    # No clear dip (the band report's "No clear dip"): the lowest point of a flat line is no best match
+    flat = [summarize(part, target_hz=part[0].hz).flat for part in shared]
+    if any(flat):
+        which = ("neither sweep has a" if all(flat) else "the reference has no" if flat[0] else "this sweep has no")
+        return [f"Since the reference: no best match to compare: {which} clear dip.",
+                f"Best SWR: {_swr(was.swr)} before, {_swr(is_.swr)} now.", *where, FAIR]
     step = max(_step(readings) for readings in (before, now))
     moved = is_.hz - was.hz
     if abs(moved) <= step:

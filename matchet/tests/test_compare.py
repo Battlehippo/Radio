@@ -80,6 +80,36 @@ def test_nothing_connected_has_no_move_to_compare():
     assert lines[-1] == FAIR
 
 
+def flat_line(points=101):
+    """No dip, like a real 40 m end-fed swept 2026-12-19: about the same |S11| (0.59, SWR about 3.9) at every
+    frequency, a touch lower toward the top, while the phase turns (a fixed mismatch down a cable)."""
+    import cmath
+    from matchet.s11 import reading
+    return [reading(r.hz, (0.590 - 0.001 * i / (points - 1)) * cmath.exp(-1j * (0.57 + 0.39 * i / (points - 1))))
+            for i, r in enumerate(antenna(7_150_000, 60_000, points=points))]
+
+
+def test_a_sweep_with_no_dip_has_no_best_match_to_compare():
+    # The band report says "No clear dip" for this; compare called its lowest point, at the band's top
+    # edge, a best match that "may be" further on (found on the real antenna, 2026-12-19)
+    lines = since_reference(flat_line(), flat_line())
+    assert lines[0] == "Since the reference: no best match to compare: neither sweep has a clear dip."
+    text = "\n".join(lines)
+    assert "best match moved" not in text and "no measurable change" not in text and "edge" not in text
+    assert "Best SWR: 3.87 before, 3.87 now." in lines  # the SWR itself is still worth seeing
+    assert lines[-1] == FAIR
+
+
+@pytest.mark.parametrize("before, now, which", [
+    (flat_line(), antenna(7_150_000, 60_000), "the reference has"),
+    (antenna(7_150_000, 60_000), flat_line(), "this sweep has"),
+])
+def test_one_sweep_with_no_dip_names_which(before, now, which):
+    lines = since_reference(before, now)
+    assert lines[0] == f"Since the reference: no best match to compare: {which} no clear dip."
+    assert not any("best match moved" in line for line in lines)
+
+
 def test_no_overlap_is_refused():
     with pytest.raises(ValueError, match=r"doesn't overlap.*14\.000-14\.350"):
         check_overlap(antenna(7_150_000, 60_000), 14_000_000, 14_350_000)
