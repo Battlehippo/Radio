@@ -51,11 +51,19 @@ User: "navigate everything from the touch screen as well as the jog". The jog al
    (30-px zones); a tap elsewhere on a row only lights it, for the jog. The value moved left (x 56) so
    "2699.999 MHz", the longest, clears the - (the simulator found the first layout overlapping).
 
+4. **A number pad for Start and Stop** (asked the same day: "where a freq is set can a number pad for input be
+   added?"). The only frequencies typed on the handheld are Home's chart's Start and Stop; a band's frequencies
+   come from its preset. A tap on Start's or Stop's value opens the pad (the label only lights the row; - and +
+   still step). In **MHz only** (user's choice): 7.074, 146.52, 0.0006 for 600 Hz. Up to 4 digits before the
+   point and 6 after (1 Hz), one point, no leading zeros; Del, Cancel and OK. OK refuses, saying why, a value
+   outside 600 Hz to 2700 MHz, a Start not at least 1 kHz under Stop (or a Stop over Start), and nothing typed;
+   the setting is unchanged until OK accepts it. The jog works it too: turn to a key, press to type it.
+
 Options that cycle (coax, ratio, resistor) already reach every choice by tapping (they wrap).
 
 ## Tests
 
 make -C matchet test: test_tune (zones at 1.49, 1.494, 1.495, 1.50, 3.99, 3.996, 4.00), test_chart (3.5 now
 yellow, zone shading, tap moves the cursor), test_field (new), test_controls (every preset by touch alone),
-test_sim (More rows), test_sweep (- and +, longest values). The simulator draws the Field view and Field
+test_sim (More rows), test_sweep (- and +, longest values, the pad's typing rules and checks, by touch and by jog). The simulator draws the Field view and Field
 button for every preset (make -C matchet sim).
