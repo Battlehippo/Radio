@@ -347,6 +347,30 @@ touchtest, time, dump, usart, usart_cfg, scan_bin, config. Kept: everything the 
 capture), the hardware check and the flasher send; power, freq, offset, tcxo, vbat_offset; and save,
 recall, saveconfig, clearconfig (user: keep). Kept the big font (digits only). Savings: from CI.
 
+## Later: the handheld's memory (noted 2026-12-19, not started)
+
+**(user 2026-12-19)** A future phase; nothing built yet. Measured on fork 1b7e3bc (the 0.2.1 firmware),
+built locally with the fork's `.toolchain` (same size as CI, 93,240 bytes):
+
+- Flash: 93,240 of 98,304 bytes, **5,064 left**. RAM: 16,176 of 16,384 bytes assigned when built; the
+  other 208 are an unused heap (`CH_CFG_USE_HEAP` is FALSE). Matchet's own RAM is about 2.3 KB; the rest
+  is NanoVNA-D's (calibration 4.2 KB, LCD buffer 4 KB, measurements 1.6 KB, sweep thread stack 1 KB).
+
+1. **Measure the stack first.** Matchet's screens run in the sweep thread (`waThread1`, 1,024 bytes).
+   Largest frames from `-fstack-usage`: `chart_view` 312, `controls_event`, `text_fitted` and `sweep` 152,
+   `ui_process` 112, several nested in one chain. Never measured with Matchet's screens (NanoVNA-D's note
+   in main.c: main thread 472 of 512 with its own screens). `CH_DBG_ENABLE_STACK_CHECK` halts the chip on
+   an overflow, which looks like the unreproduced freeze of 2026-12-16 (a guess, unverified). How: a test
+   build with `ENABLE_THREADS_COMMAND` (main.c:66; stacks are pre-filled, so `threads` shows the deepest
+   use), visit every screen, read what's left. The 208 spare bytes could grow a stack that's short.
+2. **`-Os` on Matchet's own files only**, about 5,858 bytes back (per object file, before the linker drops
+   unused code, so approximate). `-Os` on everything saves 9,144 bytes but may slow NanoVNA-D's
+   timing-sensitive sweep and DSP code, so it stays `-O2`. `-Os` changes stack frames: measure the stack
+   again after.
+
+Tried and ruled out: no `-falign-functions=16` (0 bytes saved); the fonts (big font kept, user
+2026-12-16); `printf` and software floating point (no FPU).
+
 ## Housekeeping
 
 - `src/dipstick.egg-info` and `src/smith_talk.egg-info` (leftovers from the old names): removed
