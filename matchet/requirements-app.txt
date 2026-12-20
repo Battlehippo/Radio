@@ -13,7 +13,7 @@ pycairo==1.29.2; sys_platform == "linux"
 # macOS: pywebview's Cocoa window, which pywebview doesn't pin. Held at 13.0, the version whose license copies
 # are in packaging/licenses (pyobjc-core and two frameworks ship none); CI picked up 13.1 and the notices
 # check stopped the build (2026-12-15). Moving up means adding that version's license copies.
-pyobjc-core==13.0; sys_platform == "darwin"
+pyobjc-core==13.1; sys_platform == "darwin"
 pyobjc-framework-Cocoa==13.0; sys_platform == "darwin"
 pyobjc-framework-Quartz==13.0; sys_platform == "darwin"
 pyobjc-framework-Security==13.0; sys_platform == "darwin"
