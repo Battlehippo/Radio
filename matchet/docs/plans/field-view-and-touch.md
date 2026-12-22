@@ -1,6 +1,6 @@
 # Field view, SWR zones, and touch everywhere (handheld)
 
-Asked for 2026-12-19. Firmware in jmringle/NanoVNA-D, branch matchet-1.2.46, `matchet/`.
+Asked for 2026-12-19. Firmware in Battlehippo/NanoVNA-D, branch matchet-1.2.46, `matchet/`.
 
 ## SWR zones (all handheld screens)
 

@@ -17,8 +17,8 @@
 AppId={{A6F20594-B242-4A23-BF73-A3ACC9549172}
 AppName=Matchet
 AppVersion={#AppVersion}
-AppPublisher=jmringle
-AppPublisherURL=https://github.com/jmringle/Radio
+AppPublisher=Battlehippo
+AppPublisherURL=https://github.com/Battlehippo/Radio
 DefaultDirName={autopf}\Matchet
 DefaultGroupName=Matchet
 DisableProgramGroupPage=yes

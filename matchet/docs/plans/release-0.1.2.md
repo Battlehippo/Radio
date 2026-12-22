@@ -54,7 +54,7 @@ update); quitting frees it.
 ## Before tagging
 
 - [x] pyproject.toml and packaging/matchet.spec say 0.1.2.
-- [x] firmware-commit.txt: jmringle/NanoVNA-D 3035860 (built at 0.1.2: sha256 e0a6da2a..., on the unit,
+- [x] firmware-commit.txt: Battlehippo/NanoVNA-D 3035860 (built at 0.1.2: sha256 e0a6da2a..., on the unit,
       hardware screen check passed 2026-12-17).
 - [ ] Tests green on GitHub for the release commit (Linux, plus the three app builds).
 - Tag `matchet-v0.1.2`; the workflow makes a DRAFT; paste the above; publish by hand.

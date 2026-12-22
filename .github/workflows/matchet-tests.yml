@@ -29,7 +29,7 @@ jobs:
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
         with:
-          repository: jmringle/NanoVNA-D
+          repository: Battlehippo/NanoVNA-D
           ref: ${{ steps.pin.outputs.commit }}
           path: nanovna-d
           sparse-checkout: matchet/ui

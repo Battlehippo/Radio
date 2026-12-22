@@ -1,7 +1,7 @@
 # Plan: Matchet's handheld screens on the NanoVNA-H
 
 Step 3 of [firmware-and-flasher.md](firmware-and-flasher.md). The firmware is the user's NanoVNA-D fork
-(jmringle/NanoVNA-D, branch `matchet-1.2.46`, GPL-3.0).
+(Battlehippo/NanoVNA-D, branch `matchet-1.2.46`, GPL-3.0).
 
 ## Decisions (user, 2026-12-14)
 

@@ -46,7 +46,7 @@ jobs:
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          repository: jmringle/NanoVNA-D
+          repository: Battlehippo/NanoVNA-D
           ref: ${{ steps.pin.outputs.commit }}
           path: fork
           fetch-depth: 0  # the Makefile names the build from `git describe --tags`
@@ -171,7 +171,7 @@ jobs:
 
           ## Firmware for the 2.8" NanoVNA-H (at your own risk)
 
-          `matchet-firmware-H.bin` is Matchet's firmware, unofficial and with no warranty (GPL-3.0), built from jmringle/NanoVNA-D commit FIRMWARE_COMMIT. Install it with the app's Firmware tab, which backs up the NanoVNA first. Only for the 2.8" NanoVNA-H, never the 4" H4.
+          `matchet-firmware-H.bin` is Matchet's firmware, unofficial and with no warranty (GPL-3.0), built from Battlehippo/NanoVNA-D commit FIRMWARE_COMMIT. Install it with the app's Firmware tab, which backs up the NanoVNA first. Only for the 2.8" NanoVNA-H, never the 4" H4.
 
           The app is the `matchet-` files above. The Source code links are GitHub's automatic snapshot of the whole Radio repository; you don't need them to use Matchet.
           EOF
