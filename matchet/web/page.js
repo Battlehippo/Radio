@@ -124,7 +124,7 @@ function report(e) {
 
 // Links from release.json only to this repository's GitHub pages: never javascript: or another site.
 function repoLink(url) {
-  return typeof url === "string" && url.startsWith("https://github.com/jmringle/Radio/") ? url : null;
+  return typeof url === "string" && url.startsWith("https://github.com/Battlehippo/Radio/") ? url : null;
 }
 
 async function start() {

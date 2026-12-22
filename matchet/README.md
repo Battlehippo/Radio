@@ -38,7 +38,7 @@ At most 101 points per sweep, the limit on most firmware. Firmware sources check
 
 ## Install
 
-Download from the [Releases page](https://github.com/jmringle/Radio/releases): choose the newest release named **matchet** (this repository also holds other radio tools) and download only the `matchet-` file for your computer. You don't need the "Source code" links.
+Download from the [Releases page](https://github.com/Battlehippo/Radio/releases): choose the newest release named **matchet** (this repository also holds other radio tools) and download only the `matchet-` file for your computer. You don't need the "Source code" links.
 
 The builds aren't code-signed, so your computer warns the first time:
 
@@ -54,7 +54,7 @@ sha256sum -c --ignore-missing SHA256SUMS.txt        # Linux
 Get-FileHash matchet-Windows-Setup.exe             # Windows PowerShell
 ```
 
-With the GitHub CLI, `gh attestation verify <file> -R jmringle/Radio` also proves GitHub Actions built the file from that release's tag.
+With the GitHub CLI, `gh attestation verify <file> -R Battlehippo/Radio` also proves GitHub Actions built the file from that release's tag. For version 0.2.1 and earlier, use `-R jmringle/Radio`: those were built before this account was renamed.
 
 ## Safety first
 
@@ -125,7 +125,7 @@ The answer comes first. Indented lines explain the line above them.
 
 ## Matchet on the NanoVNA itself
 
-Matchet also comes as firmware for the **2.8" NanoVNA-H**, so the NanoVNA explains itself with no computer. It's built on [NanoVNA-D](https://github.com/DiSlord/NanoVNA-D) (GPL), in [jmringle/NanoVNA-D](https://github.com/jmringle/NanoVNA-D/tree/matchet-1.2.46), branch `matchet-1.2.46`, folder `matchet/`. Install it from the app's **Firmware** tab, which keeps a backup of what was there.
+Matchet also comes as firmware for the **2.8" NanoVNA-H**, so the NanoVNA explains itself with no computer. It's built on [NanoVNA-D](https://github.com/DiSlord/NanoVNA-D) (GPL), in [Battlehippo/NanoVNA-D](https://github.com/Battlehippo/NanoVNA-D/tree/matchet-1.2.46), branch `matchet-1.2.46`, folder `matchet/`. Install it from the app's **Firmware** tab, which keeps a backup of what was there.
 
 - **Home:** Bands, Check all bands, Test balun, Cable check, **Chart** and **Settings**, and the battery as a rough percent (100%, 75%, 50%, 25% or 0%, from its voltage on NanoVNA-D's 3.2-4.1 V scale; red under 3.3 V). A lithium cell's voltage can't say its charge more closely than that.
 - **Bands:** pick a band for its **Chart** (the best SWR, big, which way and about how much to trim for a dipole, vertical or end-fed, and the SWR graph; its second button switches to the Smith chart, its third is the antenna type, starting on Dipole for the ham bands 160m to 6m and Other elsewhere (an HT's, a whip's or a module's antenna), its fourth is **Field**: the whole screen green, yellow or red for the SWR at the cursor, the SWR big in the middle with GOOD, CLOSE or HIGH under it, swept live, for tuning outdoors; tap to go back), or **Calibrate**: open, short and load, and optionally a thru (a short cable between the ports, for port 2 tests), saved to the slot for that range (HF, VHF, UHF, LoRa/33cm, or the band alone). It checks each part against the others (a LOAD taken as the OPEN in step 1 is caught at step 2, which sends you back to step 1), says what a wrong one reads like and to screw it on fully, and shows what the slot holds before replacing it. Each sweep then uses the saved calibration that covers it.
@@ -165,7 +165,7 @@ On PORT 1, the NanoVNA measures **S11**: how much of its test signal comes back,
 
 The Matchet app is under the MIT License (the repository's [LICENSE](../LICENSE)).
 
-- **Matchet's firmware for the NanoVNA** is a separate program, in [jmringle/NanoVNA-D](https://github.com/jmringle/NanoVNA-D/tree/matchet-1.2.46): a modified NanoVNA-D, under the GNU GPL version 3 or later. The app talks to it over USB and installs it, but doesn't contain it.
+- **Matchet's firmware for the NanoVNA** is a separate program, in [Battlehippo/NanoVNA-D](https://github.com/Battlehippo/NanoVNA-D/tree/matchet-1.2.46): a modified NanoVNA-D, under the GNU GPL version 3 or later. The app talks to it over USB and installs it, but doesn't contain it.
 - **The NanoVNA view** draws the stock screen with Matchet's own code; only the sizes, scales and colors come from NanoVNA-D.
 - **The packaged app** (installers and `.app`) also contains libraries under their own licenses. Among them: Python (PSF License), pywebview, pyserial and pyusb (BSD), libusb-package (Apache 2.0), and the **libusb** library it carries for the Firmware tab (**GNU LGPL 2.1**; source at [libusb.info](https://libusb.info)). On Windows, pythonnet; on Linux, PyGObject, pycairo and the GTK libraries. Their license texts are in `THIRD-PARTY-NOTICES.txt` inside the packaged app (from the next release), made at build time from what that build contains.
 

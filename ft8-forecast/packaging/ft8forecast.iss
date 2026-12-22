@@ -24,8 +24,8 @@
 AppId={{FD4B3BBE-8D50-416C-A3FE-FF841F0C3206}
 AppName=Skipcast
 AppVersion={#AppVersion}
-AppPublisher=jmringle
-AppPublisherURL=https://github.com/jmringle/Radio
+AppPublisher=Battlehippo
+AppPublisherURL=https://github.com/Battlehippo/Radio
 DefaultDirName={autopf}\Skipcast
 DefaultGroupName=Skipcast
 DisableProgramGroupPage=yes

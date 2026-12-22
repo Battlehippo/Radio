@@ -21,7 +21,7 @@ tests and CI workflow.
 
 ## Related repositories
 
-- [Wavesift](https://github.com/jmringle/wavesift): desktop ESP32 SDR scanner
+- [Wavesift](https://github.com/Battlehippo/wavesift): desktop ESP32 SDR scanner
   for 2.4 GHz (spectrum, waterfall, Bluetooth LE, Zigbee/Thread and Wi-Fi
   activity). Receive only. It lives in its own repository because it is a fork
   of [ESPARGOS/esp-web-sdr](https://github.com/ESPARGOS/esp-web-sdr): staying a

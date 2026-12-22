@@ -1,5 +1,5 @@
 """The handheld and the app say the same where both show the same thing (next-phase.md 2c item 2): the
-choke's rating limits and words, and which way to trim. The handheld's are C, in the jmringle/NanoVNA-D
+choke's rating limits and words, and which way to trim. The handheld's are C, in the Battlehippo/NanoVNA-D
 fork; this reads its source.
 
 Where: MATCHET_FIRMWARE_SRC, or ~/git/NanoVNA-D beside this repo. CI checks the fork out at the commit

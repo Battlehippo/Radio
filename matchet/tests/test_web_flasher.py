@@ -30,8 +30,8 @@ def firmware(words=b"Matchet NanoVNA. Platform: STM32F072xB", size=20_001):
 
 FIRMWARE = firmware()
 RELEASE = {
-    "version": "0.1.0-beta.99", "page": "https://github.com/jmringle/Radio/releases/tag/matchet-v0.1.0-beta.99",
-    "downloads": {s: f"https://github.com/jmringle/Radio/releases/download/matchet-v0.1.0-beta.99/matchet-{s}"
+    "version": "0.1.0-beta.99", "page": "https://github.com/Battlehippo/Radio/releases/tag/matchet-v0.1.0-beta.99",
+    "downloads": {s: f"https://github.com/Battlehippo/Radio/releases/download/matchet-v0.1.0-beta.99/matchet-{s}"
                   for s in ("macOS", "Windows", "Linux")},
     "firmware": {"file": "firmware/matchet-H.bin", "sha256": hashlib.sha256(FIRMWARE).hexdigest(),
                  "version": "test build", "size": len(FIRMWARE)},
@@ -329,12 +329,12 @@ def test_only_links_to_the_repository_are_taken_from_the_release_details(page: P
     release = json.loads(json.dumps(RELEASE))
     release["downloads"]["macOS"] = "javascript:alert(1)"
     release["downloads"]["Windows"] = "https://example.org/matchet.exe"
-    release["page"] = "https://github.com.example.org/jmringle/Radio/releases"
-    release["downloads"]["Linux"] = "https://github.com/jmringle/Radio/releases/download/x/matchet-Linux.tar.gz"
+    release["page"] = "https://github.com.example.org/Battlehippo/Radio/releases"
+    release["downloads"]["Linux"] = "https://github.com/Battlehippo/Radio/releases/download/x/matchet-Linux.tar.gz"
     open_page_with(page, site, release)
     for system in ("macOS", "Windows"):
-        expect(page.locator(f"#dl-{system}")).to_have_attribute("href", "https://github.com/jmringle/Radio/releases")
-    expect(page.locator("#release-page")).to_have_attribute("href", "https://github.com/jmringle/Radio/releases")
+        expect(page.locator(f"#dl-{system}")).to_have_attribute("href", "https://github.com/Battlehippo/Radio/releases")
+    expect(page.locator("#release-page")).to_have_attribute("href", "https://github.com/Battlehippo/Radio/releases")
     expect(page.locator("#dl-Linux")).to_have_attribute("href", release["downloads"]["Linux"])
 
 

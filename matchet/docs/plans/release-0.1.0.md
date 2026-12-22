@@ -26,7 +26,7 @@ real NanoVNA-H (bench results in the README).
 - Keyboard and screen readers: every control is reached with Tab (Option-Tab on a Mac), and each chart has
   a text description. The saved Smith chart's circles are darker, to meet WCAG contrast.
 
-**The handheld firmware** (jmringle/NanoVNA-D, see below)
+**The handheld firmware** (Battlehippo/NanoVNA-D, see below)
 
 - The battery on Home as a percent (25% steps), not volts.
 - The screen no longer flashes while the app sweeps over USB (Live).
