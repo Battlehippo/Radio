@@ -19,15 +19,6 @@ tests and CI workflow.
 - [matchet](matchet/): reads a NanoVNA over USB and explains the measurement in
   plain words.
 
-## Related repositories
-
-- [Wavesift](https://github.com/Battlehippo/wavesift): desktop ESP32 SDR scanner
-  for 2.4 GHz (spectrum, waterfall, Bluetooth LE, Zigbee/Thread and Wi-Fi
-  activity). Receive only. It lives in its own repository because it is a fork
-  of [ESPARGOS/esp-web-sdr](https://github.com/ESPARGOS/esp-web-sdr): staying a
-  fork keeps upstream fixes easy to pull in, and its GPL-3.0 license stays
-  separate from this repository's MIT license.
-
 ## License
 
 MIT (see [LICENSE](LICENSE)).
