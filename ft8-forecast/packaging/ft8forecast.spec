@@ -25,5 +25,5 @@ executable = EXE(archive, analysis.scripts, [], exclude_binaries=True, name="Ski
 collected = COLLECT(executable, analysis.binaries, analysis.datas, name="Skipcast")
 if sys.platform == "darwin":
     # The bundle id predates the Skipcast name; kept so macOS treats it as the same app.
-    app = BUNDLE(collected, name="Skipcast.app", bundle_identifier="io.github.jmringle.ft8forecast", icon=icon,
+    app = BUNDLE(collected, name="Skipcast.app", bundle_identifier="io.github.battlehippo.ft8forecast", icon=icon,
                  info_plist={"CFBundleShortVersionString": "0.1.0", "NSHighResolutionCapable": True})

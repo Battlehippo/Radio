@@ -54,7 +54,7 @@ sha256sum -c --ignore-missing SHA256SUMS.txt        # Linux
 Get-FileHash matchet-Windows-Setup.exe             # Windows PowerShell
 ```
 
-With the GitHub CLI, `gh attestation verify <file> -R Battlehippo/Radio` also proves GitHub Actions built the file from that release's tag. For version 0.2.1 and earlier, use `-R jmringle/Radio`: those were built before this account was renamed.
+With the GitHub CLI, `gh attestation verify <file> -R Battlehippo/Radio` also proves GitHub Actions built the file from that release's tag. That works for releases after 0.2.1; check earlier ones by their checksum, as above.
 
 ## Safety first
 

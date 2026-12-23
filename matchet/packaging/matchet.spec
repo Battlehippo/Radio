@@ -37,5 +37,5 @@ icon = os.path.join(SPECPATH, "Matchet.icns" if sys.platform == "darwin" else "M
 executable = EXE(archive, analysis.scripts, [], exclude_binaries=True, name="Matchet", console=False, icon=icon)
 collected = COLLECT(executable, analysis.binaries, analysis.datas, name="Matchet")
 if sys.platform == "darwin":
-    app = BUNDLE(collected, name="Matchet.app", bundle_identifier="io.github.jmringle.dipstick", icon=icon,
+    app = BUNDLE(collected, name="Matchet.app", bundle_identifier="io.github.battlehippo.dipstick", icon=icon,
                  info_plist={"CFBundleShortVersionString": "0.2.1", "NSHighResolutionCapable": True})
