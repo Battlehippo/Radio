@@ -2,16 +2,20 @@
 import argparse
 import asyncio
 import math
+import os
 import re
 import signal
 import sys
 import time
+import webbrowser
 from pathlib import Path
 
 from bleak import BleakScanner
 from bleak.exc import BleakError
 
+from mesh_privacy.findings import BadRecording, read
 from mesh_privacy.node import SERVICE, LinkLost, Node
+from mesh_privacy.page import page
 from mesh_privacy.record import record
 
 FOLDER = Path.home() / ".mesh-privacy"  # outside the repo, which is public
@@ -29,10 +33,14 @@ def main(argv: list[str] | None = None) -> int:
     mine.add_argument("key", nargs="?", help="the node's full public key, 64 hex digits")
     rec = commands.add_parser("record", help="listen through one of your nodes")
     rec.add_argument("--minutes", type=_minutes, help="stop by itself after this long (default: until Ctrl+C)")
+    rep = commands.add_parser("report", help="show what a recording says about your nodes")
+    rep.add_argument("recording", nargs="?", type=Path, help="the recording to use (default: the newest)")
     args = parser.parse_args(argv)
     try:
         if args.command == "mine":
             _mine(args.folder, args.key)
+        elif args.command == "report":
+            _report(args.folder, args.recording)
         else:
             asyncio.run(_record(args.folder, args.minutes))
     except (Problem, LinkLost, BleakError, OSError) as problem:
@@ -98,6 +106,24 @@ async def _record(folder: Path, minutes: float | None) -> None:
     finally:
         signal.signal(signal.SIGINT, before)
     print(f"Saved in {path}")
+
+
+def _report(folder: Path, recording: Path | None) -> None:
+    if recording is None:
+        made = sorted((folder / "recordings").glob("*.jsonl"))  # their names start with the date and time
+        if not made:
+            raise Problem("No recordings yet. Make one with: mesh-privacy record")
+        recording = made[-1]
+    try:
+        html = page(read(recording.read_text(encoding="utf-8")))
+    except (BadRecording, UnicodeDecodeError) as problem:
+        raise Problem(f"{recording} can't be used: {problem}") from None
+    path = folder / "reports" / f"{recording.stem}.html"
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as file:
+        file.write(html)
+    print(f"Saved in {path}")
+    webbrowser.open(path.resolve().as_uri())
 
 
 async def scan() -> list[tuple[object, str]]:
