@@ -1,0 +1,3 @@
+# Recordings say who was near you and when: local only. This repo is public.
+data/*
+!data/.gitkeep

@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=84"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mesh-privacy"
+version = "0.1.0"
+description = "Shows what a stranger with a cheap radio can learn about your own MeshCore nodes"
+requires-python = ">=3.12"
+# cryptography 51.0.1 (2026-12-04, checked on PyPI 2027-01-01): checks the Ed25519 signature on adverts.
+# requirements-dev.txt pins the exact version.
+dependencies = ["cryptography>=51.0.1,<52"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
