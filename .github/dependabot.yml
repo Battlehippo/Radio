@@ -21,6 +21,10 @@ updates:
     schedule:
       interval: weekly
   - package-ecosystem: pip
+    directory: "/mesh-privacy"
+    schedule:
+      interval: weekly
+  - package-ecosystem: pip
     directory: "/matchet"
     schedule:
       interval: weekly
