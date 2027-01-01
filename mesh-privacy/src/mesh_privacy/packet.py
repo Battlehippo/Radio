@@ -2,6 +2,7 @@
 
 Formats: MeshCore companion-v1.19.0, docs/packet_format.md, docs/payloads.md and src/Packet.cpp.
 """
+import hashlib
 import unicodedata
 from dataclasses import dataclass
 
@@ -29,6 +30,7 @@ class Advert:
 class Packet:
     kind: str
     relays: int | None  # how many nodes passed it on so far; None when the packet doesn't say
+    id: bytes  # the same for every relayed copy
     # First bytes of public keys: about 1 node in 256 shares each, so a match is never proof.
     to_tag: int | None = None
     from_tag: int | None = None
@@ -51,7 +53,8 @@ def read_packet(raw: bytes) -> Packet | None:
     if tag_size == 4 or tag_size * count > MAX_PATH or not 0 < len(payload) <= MAX_PAYLOAD:
         return None
     # A flooded packet collects its relays; a direct one lists those still to come.
-    seen = {"kind": KINDS.get(number, "Unknown"), "relays": count if route < 2 or count == 0 else None}
+    seen = {"kind": KINDS.get(number, "Unknown"), "relays": count if route < 2 or count == 0 else None,
+            "id": hashlib.sha256(bytes([number]) + payload).digest()[:8]}
     if number in (0, 1, 2, 8):
         return Packet(**seen, to_tag=payload[0], from_tag=payload[1]) if len(payload) >= 4 else None
     if number in (5, 6):
