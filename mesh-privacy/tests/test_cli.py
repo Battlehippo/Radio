@@ -1,4 +1,6 @@
 """The command: your list of nodes, choosing the listener, and clear errors."""
+import json
+import sys
 from types import SimpleNamespace
 
 import pytest
@@ -6,6 +8,7 @@ import pytest
 from made_up import PUBLIC_KEY
 from mesh_privacy import cli
 from mesh_privacy.node import LinkLost
+from test_findings import advert, end, start
 
 KEY = PUBLIC_KEY.hex()
 
@@ -108,3 +111,48 @@ def test_impossible_lengths_are_refused(run, minutes):
 ])
 def test_what_is_shown_while_recording(line, says):
     assert cli.describe(line) == says
+
+
+def recording(folder, name="2027-01-01-120000", lines=(start(), advert(), end())):
+    (folder / "recordings").mkdir(parents=True, exist_ok=True)
+    path = folder / "recordings" / f"{name}.jsonl"
+    path.write_text("\n".join(json.dumps(x) for x in lines))
+    return path
+
+
+@pytest.fixture
+def opened(monkeypatch):
+    pages = []
+    monkeypatch.setattr(cli.webbrowser, "open", pages.append)
+    return pages
+
+
+def test_report_uses_the_newest_recording_and_opens_the_page(run, tmp_path, opened):
+    recording(tmp_path / "data", "2027-01-01-110000", [start(), advert(name="Older"), end()])
+    recording(tmp_path / "data")
+    code, out, _ = run("report")
+    path = tmp_path / "data" / "reports" / "2027-01-01-120000.html"
+    assert (code, opened) == (0, [path.as_uri()]) and str(path) in out
+    assert "N0CALL" in path.read_text() and "Older" not in path.read_text()
+
+
+def test_report_on_a_chosen_recording_can_be_made_again(run, tmp_path, opened):
+    path = recording(tmp_path)
+    assert [run("report", str(path))[0] for _ in range(2)] == [0, 0]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no such permissions")
+def test_only_your_account_can_read_a_report(run, tmp_path, opened):
+    recording(tmp_path / "data")
+    run("report")
+    assert [(p.stat().st_mode & 0o777) for p in (tmp_path / "data" / "reports", *(tmp_path / "data" / "reports").iterdir())] == [0o700, 0o600]
+
+
+def test_nothing_to_report_on_is_a_clear_error(run, tmp_path, opened):
+    assert "No recordings yet" in run("report")[2]
+    bad = tmp_path / "bad.jsonl"
+    bad.write_bytes(b"\xff\xfe")
+    for path in (bad, tmp_path / "missing.jsonl"):
+        code, _, err = run("report", str(path))
+        assert code == 2 and path.name in err and "Traceback" not in err
+    assert opened == []

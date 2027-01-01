@@ -1,6 +1,6 @@
 # mesh-privacy: plan
 
-Status: 2027-01-01, steps 1 to 3 of "Order of work" are done.
+Status: 2027-01-01, steps 1 to 4 of "Order of work" are done.
 
 Shows what a stranger with a cheap radio can learn about **your own** MeshCore nodes, and what to change.
 Later it also answers "why didn't my message arrive?" from the same recording.
@@ -46,7 +46,7 @@ A command that records, then writes a report. A window comes after the findings 
 
 - `record`: listen until stopped.
 - `report`: findings for your nodes, each with the evidence, how sure it is, and the setting to change.
-- `delete`: remove recordings.
+- ~~`delete`: remove recordings.~~ Left out: deleting the file does the same.
 
 Your nodes are added by full public key. The listener tells the app its own key; the other one is entered once.
 
@@ -101,7 +101,7 @@ Your nodes are added by full public key. The listener tells the app its own key;
 3. ~~Recording, with strangers removed before saving.~~ Done 2027-01-01 (`keep.py`, `node.py`, `record.py`, `cli.py`).
    Tried with the Wio listening and the Heltec sending: the advert was certain, a private message and the automatic
    route reply after it were "possibly yours".
-4. Findings and the report.
+4. ~~Findings and the report.~~ Done 2027-01-01 (`findings.py`, `page.py`).
 5. Message tracing: sent, relayed, acknowledged, or "last heard here, unknown after that".
 6. Meshtastic, using the two WisMesh Tags. It is a different protocol, so it gets its own table like the one above.
 
