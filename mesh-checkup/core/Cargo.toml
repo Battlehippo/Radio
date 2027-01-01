@@ -1,0 +1,20 @@
+[package]
+name = "checkup-core"
+description = "What Mesh Checkup knows about packets, with no window, Bluetooth or files"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# Exact versions, each 2+ weeks old when chosen (checked on crates.io 2027-01-01).
+[dependencies]
+ed25519-dalek = "=3.0.0"
+sha2 = "=0.11.3"
+unicode-properties = "=0.1.5"
+
+[dev-dependencies]
+proptest = "=1.12.0"

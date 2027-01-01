@@ -18,6 +18,8 @@ tests and CI workflow.
   now, from your own WSJT-X/JTDX data.
 - [matchet](matchet/): reads a NanoVNA over USB and explains the measurement in
   plain words.
+- [mesh-checkup](mesh-checkup/): a security app for your own MeshCore nodes. Just
+  started; takes over from mesh-privacy.
 - [mesh-privacy](mesh-privacy/): what a stranger can learn about your own
   MeshCore nodes. Listens only.
 
