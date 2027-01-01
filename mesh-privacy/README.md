@@ -2,7 +2,7 @@
 
 Shows what a stranger with a cheap radio can learn about **your own** MeshCore nodes, and what to change. One of your nodes listens while you use the other.
 
-**Status:** early. The packet reader works and is tested; there is no command to run yet. A trial on 2027-01-01 showed that a Wio Tracker L1 Pro (MeshCore v1.19.0) passes on what a second node sends. The plan, with what can and can't be proved, is in [docs/plan.md](docs/plan.md).
+**Status:** early. `record` works; the report is next. Tried on 2027-01-01 on a Mac, with a Wio Tracker L1 Pro (MeshCore v1.19.0) listening to a Heltec V4. The plan, with what can and can't be proved, is in [docs/plan.md](docs/plan.md).
 
 ## Setup
 
@@ -14,6 +14,23 @@ python3 -m venv .venv
 .venv/bin/python -m pip install pip==26.3.1   # venv starts with the pip Python shipped with; pip-audit flags old ones
 .venv/bin/pip install -r requirements-dev.txt
 ```
+
+## Usage
+
+1. Add the node you want to check, by its full public key (64 hex digits, from the MeshCore app). Add only nodes that are yours.
+2. Disconnect the listening node from the phone app; it talks to one app at a time.
+3. Record, and use the other node as you normally would. Ctrl+C stops.
+
+```
+.venv/bin/mesh-privacy mine YOUR_NODES_PUBLIC_KEY
+.venv/bin/mesh-privacy record --minutes 10
+```
+
+The first time, macOS may ask to let your terminal use Bluetooth, and for the code on the node's screen.
+
+Your list and recordings are in `~/.mesh-privacy`, readable only by your account (on Windows, by whoever can read your user folder). They are not encrypted. To delete a recording, delete its file.
+
+What is saved: facts about your nodes (name, location, times, whether a match is certain). Everyone else is only a total for each kind of packet, or "other 1", "other 2" when a message may involve you. Their names, keys, tags, places and messages are not saved.
 
 ## Running tests
 
@@ -31,7 +48,10 @@ Tests use made-up packets only: no radio, no Bluetooth, nothing transmits. One a
 - **An advert is believed only if its signature is right.** Otherwise there is no `advert` at all, only `bad_signature`, so nothing later can mistake a forged one for yours.
 - **A 1-byte tag is never proof.** Messages name their sender and receiver by the first byte of a key, which about 1 node in 256 shares.
 - Formats come from MeshCore's `companion-v1.19.0` source (`docs/packet_format.md`, `docs/payloads.md`, `src/Packet.cpp`, `src/helpers/AdvertDataHelpers.cpp`).
-- Dependency: `cryptography`, for Ed25519 signatures. Python's standard library has none.
+- **The node is asked three fixed questions only** (`QUESTIONS` in `node.py`): its firmware, its own key and radio settings, and its packet counters. None makes it transmit or change anything. Its answer also holds its Bluetooth PIN, which is never read.
+- **Strangers stop at `keep.py`.** Nothing after it sees their packets, so nothing later can save or show them.
+- **Silence is not proof.** The recording says when the connection was lost, and how many packets the node heard but didn't pass on (it can't pass on packets over 173 bytes).
+- Dependencies: `bleak`, for Bluetooth, and `cryptography`, for Ed25519 signatures. Python's standard library has none.
 
 Acceptance criteria and the threat model are in [docs/plan.md](docs/plan.md).
 

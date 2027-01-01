@@ -19,7 +19,7 @@ tests and CI workflow.
 - [matchet](matchet/): reads a NanoVNA over USB and explains the measurement in
   plain words.
 - [mesh-privacy](mesh-privacy/): what a stranger can learn about your own
-  MeshCore nodes. Listens only. Early: reads packets, no command yet.
+  MeshCore nodes. Listens only. Early: records, no report yet.
 
 ## License
 

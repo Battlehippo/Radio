@@ -1,6 +1,6 @@
 # mesh-privacy: plan
 
-Status: 2027-01-01, steps 1 and 2 of "Order of work" are done.
+Status: 2027-01-01, steps 1 to 3 of "Order of work" are done.
 
 Shows what a stranger with a cheap radio can learn about **your own** MeshCore nodes, and what to change.
 Later it also answers "why didn't my message arrive?" from the same recording.
@@ -82,7 +82,7 @@ Your nodes are added by full public key. The listener tells the app its own key;
 | A recording is committed to this **public** repo | Stored outside the repo by default, and `data/` is gitignored |
 | A hostile packet or node name attacks the app | Lengths checked before reading; names cleaned of control characters and escaped in the report |
 | Someone fakes your node | Signature check. A replayed real advert still passes, so an old timestamp is flagged |
-| The listener's Bluetooth PIN leaks | The node includes its PIN in its reply about itself. The app drops that field: never saved, shown or logged |
+| The listener's Bluetooth PIN leaks | The node includes its PIN in its reply about itself. The app never reads that field |
 | The app connects to the wrong device | You pick it; it is never automatic. Since v1.19 the Bluetooth name can be changed, so it is not proof |
 
 ## Tools
@@ -96,9 +96,11 @@ Your nodes are added by full public key. The listener tells the app its own key;
 
 1. **Trial:** both nodes, a few minutes. Does the Wio pass on the Heltec's adverts and messages? Stop here if not.
    **Passed 2027-01-01** over Bluetooth, Wio on v1.19.0: in 90 seconds it passed on one advert and one channel message,
-   matching what was sent from the Heltec. The Wio's sent counter stayed at 0. Private messages not tried yet.
+   matching what was sent from the Heltec. The Wio's sent counter stayed at 0.
 2. ~~Packet reader and signature check, tested with made-up packets.~~ Done 2027-01-01 (`packet.py`).
-3. Recording, with strangers removed before saving.
+3. ~~Recording, with strangers removed before saving.~~ Done 2027-01-01 (`keep.py`, `node.py`, `record.py`, `cli.py`).
+   Tried with the Wio listening and the Heltec sending: the advert was certain, a private message and the automatic
+   route reply after it were "possibly yours".
 4. Findings and the report.
 5. Message tracing: sent, relayed, acknowledged, or "last heard here, unknown after that".
 6. Meshtastic, using the two WisMesh Tags. It is a different protocol, so it gets its own table like the one above.

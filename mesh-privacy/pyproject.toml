@@ -9,7 +9,11 @@ description = "Shows what a stranger with a cheap radio can learn about your own
 requires-python = ">=3.12"
 # cryptography 51.0.1 (2026-12-04, checked on PyPI 2027-01-01): checks the Ed25519 signature on adverts.
 # requirements-dev.txt pins the exact version.
-dependencies = ["cryptography>=51.0.1,<52"]
+# bleak 3.1.0 (2026-11-07, checked on PyPI 2027-01-01): Bluetooth, to reach the listening node.
+dependencies = ["bleak>=3.1,<4", "cryptography>=51.0.1,<52"]
+
+[project.scripts]
+mesh-privacy = "mesh_privacy.cli:main"
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
