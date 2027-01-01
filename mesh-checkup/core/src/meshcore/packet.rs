@@ -30,6 +30,27 @@ pub enum Kind {
     Unknown,
 }
 
+impl Kind {
+    pub fn label(self) -> &'static str {
+        match self {
+            Kind::Request => "Request",
+            Kind::Response => "Response",
+            Kind::PrivateMessage => "Private message",
+            Kind::Receipt => "Receipt",
+            Kind::Advert => "Advert",
+            Kind::ChannelMessage => "Channel message",
+            Kind::ChannelData => "Channel data",
+            Kind::Login => "Login or anonymous request",
+            Kind::RouteReply => "Route reply",
+            Kind::RouteTrace => "Route trace",
+            Kind::Multipart => "Multipart",
+            Kind::Control => "Control",
+            Kind::Custom => "Custom data",
+            Kind::Unknown => "Unknown",
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Packet {
     pub kind: Kind,

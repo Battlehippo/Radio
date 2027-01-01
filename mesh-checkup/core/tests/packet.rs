@@ -4,8 +4,10 @@
 // A test may stop at the first surprise.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing, clippy::arithmetic_side_effects)]
 
+mod made_up;
+
 use checkup_core::meshcore::packet::{Advert, Contents, Kind, Packet, read_packet};
-use ed25519_dalek::{Signer, SigningKey};
+use made_up::{advert_payload, key, packet, packet_by};
 use proptest::prelude::*;
 
 /// Signed with the Ed25519 library in MeshCore's own source (companion-v1.19.0, lib/ed25519), not the one used here.
@@ -15,36 +17,6 @@ const SIGNED_BY_MESHCORE: &str = include_str!("signed_by_meshcore.hex");
 fn signed_by_meshcore() -> Vec<u8> {
     let hex = SIGNED_BY_MESHCORE.trim();
     (0..hex.len()).step_by(2).map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap()).collect()
-}
-
-fn key() -> SigningKey {
-    SigningKey::from_bytes(&std::array::from_fn(|i| i as u8))
-}
-
-fn packet_by(number: u8, payload: &[u8], route: u8, path: &[u8], tag_size: u8) -> Vec<u8> {
-    let mut raw = vec![(number << 2) | route];
-    if route == 0 || route == 3 {
-        raw.extend([1, 2, 3, 4]);
-    }
-    raw.push(((tag_size - 1) << 6) | (path.len() as u8 / tag_size));
-    raw.extend(path);
-    raw.extend(payload);
-    raw
-}
-
-fn packet(number: u8, payload: &[u8]) -> Vec<u8> {
-    packet_by(number, payload, 1, &[], 1)
-}
-
-fn advert_payload(details: &[u8]) -> Vec<u8> {
-    let mut signed = key().verifying_key().to_bytes().to_vec();
-    signed.extend(1_800_000_000_u32.to_le_bytes());
-    let mut payload = signed.clone();
-    // MeshCore signs and reads at most 32 bytes of details.
-    signed.extend(&details[..details.len().min(32)]);
-    payload.extend(key().sign(&signed).to_bytes());
-    payload.extend(details);
-    payload
 }
 
 fn read(raw: &[u8]) -> Packet {
