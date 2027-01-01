@@ -82,7 +82,7 @@ Your nodes are added by full public key. The listener tells the app its own key;
 | A recording is committed to this **public** repo | Stored outside the repo by default, and `data/` is gitignored |
 | A hostile packet or node name attacks the app | Lengths checked before reading; names cleaned of control characters and escaped in the report |
 | Someone fakes your node | Signature check. A replayed real advert still passes, so an old timestamp is flagged |
-| The listener's Bluetooth PIN leaks | The node includes its PIN in its reply about itself. The app never reads that field |
+| The listener's Bluetooth PIN leaks | The node sends its PIN along with its firmware version, so the app never asks for the version |
 | The app connects to the wrong device | You pick it; it is never automatic. Since v1.19 the Bluetooth name can be changed, so it is not proof |
 
 ## Tools

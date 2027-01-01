@@ -155,7 +155,7 @@ def _say(line: dict) -> None:
 
 def describe(line: dict) -> str:
     if "format" in line:
-        return f"Listening on {line['radio']} (MeshCore {line['firmware']}). Ctrl+C stops."
+        return f"Listening on {line['radio']}. Ctrl+C stops."
     if "gap" in line:
         return "Connection is back." if line["gap"] == "end" else "Connection lost. Trying again until it is back; nothing is recorded meanwhile."
     if "end" in line:

@@ -50,7 +50,7 @@ Tests use made-up packets only: no radio, no Bluetooth, nothing transmits. One a
 - **An advert is believed only if its signature is right.** Otherwise there is no `advert` at all, only `bad_signature`, so nothing later can mistake a forged one for yours.
 - **A 1-byte tag is never proof.** Messages name their sender and receiver by the first byte of a key, which about 1 node in 256 shares.
 - Formats come from MeshCore's `companion-v1.19.0` source (`docs/packet_format.md`, `docs/payloads.md`, `src/Packet.cpp`, `src/helpers/AdvertDataHelpers.cpp`).
-- **The node is asked three fixed questions only** (`QUESTIONS` in `node.py`): its firmware, its own key and radio settings, and its packet counters. None makes it transmit or change anything. Its answer also holds its Bluetooth PIN, which is never read.
+- **The node is asked two fixed questions only** (`QUESTIONS` in `node.py`): its own key and radio settings, and its packet counters. Neither makes it transmit or change anything. Its firmware version is never asked for, because that answer also holds its Bluetooth PIN.
 - **Strangers stop at `keep.py`.** Nothing after it sees their packets, so nothing later can save or show them.
 - **The report never sounds surer than the evidence.** A match by 1-byte tag is "possible", however often it happens, and what didn't come up is "not seen", never "private". The page has no scripts, loads nothing and shows no keys; it does show your node's name, and its position if it shares one.
 - **Silence is not proof.** The recording says when the connection was lost, and how many packets the node heard but didn't pass on (it can't pass on packets over 173 bytes).
