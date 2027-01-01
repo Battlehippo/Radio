@@ -11,8 +11,9 @@ from mesh_privacy.node import LinkLost, Node
 from pretend_node import LISTENER_KEY, PIN, PretendClient, about, heard_frame, myself
 
 # Checked in MeshCore's companion-v1.19.0 source: none of these makes the node send or change anything.
-# Check a new one there before adding it here. 66 must never be added: it runs typed commands.
-CHECKED = {bytes([22, 3]), bytes([1, 0, 0, 0, 0, 0, 0, 0]) + b"mesh-privacy", bytes([56, 2])}
+# Check a new one there before adding it here. Two must never be added: 66 runs typed commands, and the answer to 22
+# (the firmware version) holds the Bluetooth PIN.
+CHECKED = {bytes([1, 0, 0, 0, 0, 0, 0, 0]) + b"mesh-privacy", bytes([56, 2])}
 
 
 def connected(test, **how):
@@ -28,12 +29,15 @@ def test_it_asks_only_checked_questions_and_tells_which_node_listens():
     async def check(node, info, client):
         await node.received()
         assert set(client.sent) == CHECKED
-        assert (info.firmware, info.key, info.radio) == ("v1.19.0", LISTENER_KEY, "910.525 MHz, 62.5 kHz, SF7, CR5")
+        assert (info.key, info.radio) == (LISTENER_KEY, "910.525 MHz, 62.5 kHz, SF7, CR5")
     connected(check)
 
 
-def test_the_pin_is_not_passed_on():
+def test_the_pin_is_never_asked_for_and_is_ignored_if_it_comes():
     async def check(node, info, client):
+        assert not any(q[0] == 22 for q in client.sent)
+        client.say(about())
+        assert node.waiting() == 0
         assert str(PIN) not in repr(info) + repr(vars(node))
         assert str(list(PIN.to_bytes(4, "little")))[1:-1] not in repr(info)
     connected(check)
@@ -98,17 +102,7 @@ def test_a_device_that_does_not_answer_is_disconnected_again():
     asyncio.run(run())
 
 
-def test_control_characters_in_the_firmware_name_are_dropped():
-    async def check(node, info, client):
-        asking = asyncio.ensure_future(node.ask("about"))
-        client.answers = False
-        await asyncio.sleep(0)
-        client.say(about(b"v1\x1b[2J"))
-        assert await asking == "v1[2J"
-    connected(check)
-
-
-@pytest.mark.parametrize("question, whole, shortest", [("about", about(), 80), ("myself", myself(), 58), ("counters", bytes([24, 2, 9]) + bytes(7), 10)])
+@pytest.mark.parametrize("question, whole, shortest", [("myself", myself(), 58), ("counters", bytes([24, 2, 9]) + bytes(7), 10)])
 def test_cut_off_answers_are_ignored(question, whole, shortest):
     async def check(node, info, client):
         client.answers = False

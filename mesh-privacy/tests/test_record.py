@@ -41,7 +41,7 @@ def test_a_recording_says_who_listened_what_was_heard_and_how_it_ended(tmp_path)
         clients[0].received += 2  # heard, but too long for the node to pass on
         await asyncio.sleep(0.01)
     _, (start, heard, end) = recorded(tmp_path, play)
-    assert start == {"t": 1000, "format": 1, "listener": LISTENER_KEY.hex(), "firmware": "v1.19.0",
+    assert start == {"t": 1000, "format": 1, "listener": LISTENER_KEY.hex(),
                      "radio": "910.525 MHz, 62.5 kHz, SF7, CR5", "mine": sorted([PUBLIC_KEY.hex(), LISTENER_KEY.hex()])}
     assert (heard["kind"], heard["name"]) == ("Advert", "N0CALL")
     assert end == {"t": end["t"], "end": True, "others": {"Channel message": 1}, "bad_signatures": 0, "unreadable": 1, "not_passed_on": 2}

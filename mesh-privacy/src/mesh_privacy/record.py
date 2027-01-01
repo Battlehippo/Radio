@@ -26,7 +26,7 @@ async def record(make_node: Callable[[], Node], mine: list[bytes], folder: Path,
         say(line)
 
     with file:
-        save({"t": int(clock()), "format": 1, "listener": info.key.hex(), "firmware": info.firmware, "radio": info.radio,
+        save({"t": int(clock()), "format": 1, "listener": info.key.hex(), "radio": info.radio,
               "mine": sorted({key.hex() for key in [*mine, info.key]})})
         try:
             while True:
